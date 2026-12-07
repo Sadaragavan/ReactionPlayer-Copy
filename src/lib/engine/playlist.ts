@@ -8,7 +8,13 @@
  */
 import type { SessionVideo, SourceItem } from '../types';
 
-export type PlaylistItem = Pick<SourceItem, 'duration' | 'gapMs'>;
+export type PlaylistItem = Pick<SourceItem, 'duration' | 'gapMs'> & Partial<Pick<SourceItem, 'endsAt' | 'skipped'>>;
+
+/** How long an episode takes on the timeline: its length, cut short if the next one was played early, or nothing if it was skipped. */
+export function effectiveDuration(item: PlaylistItem): number {
+  if (item.skipped) return 0;
+  return item.endsAt !== undefined && item.endsAt > 0 && item.duration > 0 ? Math.min(item.duration, item.endsAt) : item.duration;
+}
 
 export interface Span {
   /** Master seconds at which the item starts, or null while it waits to be started. */
@@ -21,15 +27,31 @@ export interface Span {
 export function sourceSpans(items: readonly PlaylistItem[], firstOffsetMs: number): Span[] {
   const spans: Span[] = [];
   items.forEach((item, i) => {
+    const prevEnd = i > 0 ? spans[i - 1].end : null;
     let start: number | null;
     if (i === 0) start = -firstOffsetMs / 1000 + 0; // + 0 turns -0 into 0
-    else {
-      const prevEnd = spans[i - 1].end;
-      start = prevEnd !== null && item.gapMs !== null ? prevEnd + Math.max(0, item.gapMs) / 1000 : null;
-    }
-    spans.push({ start, end: start !== null && item.duration > 0 ? start + item.duration : null });
+    else if (item.skipped) start = prevEnd;
+    else start = prevEnd !== null && item.gapMs !== null ? prevEnd + Math.max(0, item.gapMs) / 1000 : null;
+    const length = effectiveDuration(item);
+    spans.push({ start, end: start !== null && (length > 0 || item.skipped) ? start + length : null });
   });
   return spans;
+}
+
+/**
+ * Places episode `i` so that it starts at `startSec` on the timeline, moving the whole chain if it has to. Episodes before it
+ * that were waiting to be started get no break (so their end, and so this one's start, is known), and the first episode's
+ * offset is worked out from the rest. Returns the first offset and every episode's break.
+ */
+export function anchorItem(items: readonly PlaylistItem[], i: number, startSec: number): { firstOffsetMs: number; gaps: (number | null)[] } {
+  const gaps = items.map((it, j) => (j > 0 && j <= i && it.gapMs === null ? 0 : it.gapMs));
+  // Where episode i would start if the first one started at 0.
+  let rel = 0;
+  for (let j = 0; j <= i; j++) {
+    if (j > 0) rel += (items[j].skipped ? 0 : Math.max(0, gaps[j] ?? 0) / 1000);
+    if (j < i) rel += effectiveDuration(items[j]);
+  }
+  return { firstOffsetMs: Math.round(-(startSec - rel) * 1000) + 0, gaps };
 }
 
 /**
@@ -99,7 +121,7 @@ export function mirrorCurrentItem(v: SessionVideo): void {
   v.filePath = it.filePath;
   v.fileName = it.fileName;
   v.fileSize = it.fileSize;
-  v.duration = it.duration;
+  v.duration = effectiveDuration(it);
   v.audioTrack = it.audioTrack;
   v.subtitle = it.subtitle;
   v.offsetMs = place.offsetMs;

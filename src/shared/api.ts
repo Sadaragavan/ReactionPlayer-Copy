@@ -96,6 +96,13 @@ export interface ElectronAPI {
   /** Fires when fullscreen starts or ends, however it was triggered. Returns the unsubscribe. */
   onFullScreenChange(listener: (on: boolean) => void): () => void;
 
+  /**
+   * Keeps the window above other windows (a picture-in-picture-like float). `on` is what the system really did: a Wayland
+   * compositor may refuse, in which case `note` says what to do instead.
+   */
+  setAlwaysOnTop(on: boolean): Promise<{ on: boolean; note?: string }>;
+  isAlwaysOnTop(): Promise<boolean>;
+
   /* ── files and dialogs ── */
   /** Native “open video” dialog. Empty when dismissed. */
   pickVideos(multiple: boolean): Promise<PickedPath[]>;

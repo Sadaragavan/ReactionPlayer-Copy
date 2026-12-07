@@ -5,7 +5,7 @@
    * is how far this playhead sits from the master's — exactly the number that
    * becomes `offsetMs` the moment the transport is linked.
    */
-  import { ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, Pause, Play, SkipForward, Volume2, VolumeX } from '@lucide/svelte';
   import IconButton from '$lib/components/ui/IconButton.svelte';
   import Slider from '$lib/components/ui/Slider.svelte';
   import { playback } from '$lib/engine/playback.svelte';
@@ -79,6 +79,9 @@
   <div class="flex shrink-0 max-md:hidden">
     <IconButton size="sm" icon={ChevronLeft} label="Back one frame ({role})" onclick={() => void playback.step(-1, video.id)} />
     <IconButton size="sm" icon={ChevronRight} label="Forward one frame ({role})" onclick={() => void playback.step(1, video.id)} />
+    {#if video.role === 'source' && session.hasNextSource}
+      <IconButton size="sm" icon={SkipForward} label="Play the next source now" kbd="N" onclick={() => playback.nextSource()} />
+    {/if}
   </div>
 
   <div class="flex w-[132px] shrink-0 items-center max-md:hidden">

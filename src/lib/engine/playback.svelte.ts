@@ -28,6 +28,7 @@ import type { ID, SessionVideo } from '../types';
 import { copyCanvasToClipboard } from '../utils/file';
 import { clamp } from '../utils/geometry';
 import { canvasRatio, captureFrame, composeStage, type StageLayer } from './capture';
+import { tick } from 'svelte';
 import { audioProxy } from './audioProxy.svelte';
 import { mediaTracks } from './mediaTracks.svelte';
 import { sourceIndexAt, sourceRange } from './playlist';
@@ -514,6 +515,53 @@ class PlaybackEngine {
       const tr = this.#tracks.get(v.id);
       if (tr) tr.correcting = false;
     }
+  }
+
+  /**
+   * Plays the next episode now, in place of the one on screen: the current one is cut where it is. If the next one is already
+   * on screen waiting to be started, it is simply started. False when there is no next episode.
+   */
+  nextSource(): boolean {
+    const v = session.sourceVideo;
+    if (!v?.sources) return false;
+    if (v.waiting) return this.startNextSource();
+    return this.playSource((v.sourceIndex ?? 0) + 1);
+  }
+
+  /** Plays a later episode now, in place of the current one (any in between are skipped). Unlinked, it is shown and played from its start. */
+  playSource(index: number): boolean {
+    const v = session.sourceVideo;
+    const s = session.current;
+    if (!v?.sources || !s || index <= (v.sourceIndex ?? 0) || index >= v.sources.length) return false;
+    if (s.isLinked) {
+      if (!session.playSourceNow(index, this.clock)) return false;
+      this.refresh();
+      if (!this.playing) void this.play();
+      return true;
+    }
+    session.activateSource(index);
+    this.running[v.id] = false;
+    void this.#playWhenLoaded(v.id);
+    return true;
+  }
+
+  /** Waits for the new episode's picture to load, then plays it. */
+  async #playWhenLoaded(id: ID): Promise<void> {
+    await tick();
+    const el = this.#tracks.get(id)?.el;
+    if (!el) return;
+    if (el.readyState < 2) {
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          el.removeEventListener('loadeddata', done);
+          resolve();
+        };
+        const timer = setTimeout(done, 3000);
+        el.addEventListener('loadeddata', done);
+      });
+    }
+    void el.play().catch(() => undefined);
   }
 
   /** Starts the waiting episode now, at the current point of the timeline. Unlinked there is no timeline: it simply plays. */

@@ -193,6 +193,19 @@ function registerIpc(): void {
   });
   handle('rp:fullscreen:get', () => win?.isFullScreen() ?? false);
 
+  handle('rp:ontop:set', (_e, on: boolean) => {
+    if (!win) return { on: false };
+    // 'floating' keeps a video window above ordinary windows without covering system menus; on macOS it also follows the user across spaces and over fullscreen apps.
+    win.setAlwaysOnTop(!!on, 'floating');
+    if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(!!on, { visibleOnFullScreen: !!on, skipTransformProcessType: true });
+    const actual = win.isAlwaysOnTop();
+    const wayland = process.platform === 'linux' && (process.env['XDG_SESSION_TYPE'] === 'wayland' || !!process.env['WAYLAND_DISPLAY']);
+    return !!on && !actual && wayland
+      ? { on: false, note: 'Wayland leaves this to the compositor. Pin the window there instead (in Hyprland: hyprctl dispatch pin).' }
+      : { on: actual };
+  });
+  handle('rp:ontop:get', () => win?.isAlwaysOnTop() ?? false);
+
   handle('rp:pick-videos', async (_e, multiple: boolean): Promise<PickedPath[]> => {
     if (!win) return [];
     const res = await dialog.showOpenDialog(win, {

@@ -6,6 +6,7 @@
   import { onMount } from 'svelte';
   import { settings } from '$lib/stores/settings.svelte';
   import { session } from '$lib/stores/session.svelte';
+  import { setKeepOnTop } from '$lib/engine/appActions';
   import { flushSettings, initPersistence } from '$lib/stores/persistence';
   import { presets } from '$lib/stores/presets.svelte';
   import { router } from '$lib/stores/router.svelte';
@@ -28,7 +29,10 @@
     // The settings file has to be read before any store looks at a stored value.
     void initPersistence()
       .then(() => Promise.all([settings.init(), session.init(), presets.init()]))
-      .then(() => (booted = true));
+      .then(() => {
+        booted = true;
+        if (settings.playback.keepOnTop) void setKeepOnTop(true);
+      });
     // Persist the place in the video whenever the window is hidden or closed.
     const flush = () => {
       void session.save();

@@ -187,6 +187,13 @@ the clock (a playlist cannot be the master). Linked, `playback.#followPlaylist` 
 the previous one ends; unlinked, an `ended` event does. `startNextSource` turns "now" into the episode's break. `timelineVideos()` gives the
 whole playlist's stretch to `timelineRange`. `SourcePrompt` asks to start a waiting episode, or to add one when the reaction outlasts the source.
 
+Playing a later episode early (`playback.playSource`, `session.playSourceNow`) cuts the current one at the clock (`SourceItem.endsAt`), marks the episodes between as `skipped` (no time on the timeline) and gives the chosen one a break
+of 0, so it starts at the clock. Linking aligns the chain around the episode that is playing (`anchorItem`: it shifts the first episode's offset and gives earlier waiting episodes no break); a nudge changes only the break while it stays
+non-negative.
+
+Fullscreen and theater: `Session.svelte` listens to `onFullscreenChange` and turns theater on while fullscreen (restoring it after) when `playback.fullscreenTheater` is set. Keep-on-top is `BrowserWindow.setAlwaysOnTop(…, 'floating')` behind
+`rp:ontop:set`, which reports what the system really did (a Wayland compositor may ignore it).
+
 Unlinked, the keyboard acts on `session.activeVideo` (the last clicked or selected layer); linked it acts on the whole frame.
 
 ## The desktop shell (`electron/`)

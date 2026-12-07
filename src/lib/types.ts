@@ -143,6 +143,10 @@ export interface SourceItem {
   duration: number;
   audioTrack?: number;
   subtitle?: SubtitleSetting;
+  /** Stops this episode at this many seconds into it, because the next one was played early. */
+  endsAt?: number;
+  /** Passed over (the user jumped to a later episode): it takes no time on the timeline. */
+  skipped?: boolean;
   /**
    * The break between the end of the previous item and the start of this one, in ms. `null` means “wait for me to start it”:
    * the item is shown on its first frame, paused, and the reaction plays on. Ignored for the first item.
@@ -255,6 +259,10 @@ export interface PlaybackPrefs {
   loop: boolean;
   /** New sessions mute every video but the master. Off (default): every video is audible, the reaction included. */
   muteOthers: boolean;
+  /** Fullscreen also hides the controls (theater mode), and leaving it brings them back. */
+  fullscreenTheater: boolean;
+  /** Keep the window above other windows, like picture-in-picture. Applied each time the app starts. */
+  keepOnTop: boolean;
   /** Ask about another source when the reaction runs this many minutes past the end of the source. 0 never asks. */
   sourcePromptMinutes: number;
 }

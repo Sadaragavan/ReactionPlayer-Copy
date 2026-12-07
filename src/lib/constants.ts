@@ -33,6 +33,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     keepHudWhilePaused: false,
     loop: false,
     muteOthers: false,
+    fullscreenTheater: true,
+    keepOnTop: false,
     sourcePromptMinutes: 15
   }
 };
@@ -106,6 +108,7 @@ export const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ['L'], label: 'Link or unlink the timelines' },
   { keys: ['N'], label: 'Start the next source (it waits on its first frame)' },
   { keys: ['T'], label: 'Theater mode' },
+  { keys: ['A'], label: 'Keep the window on top' },
   { keys: ['F'], label: 'Fullscreen' },
   // `{step}` is replaced with the Preferences → Arrow-key seek value when the list is shown.
   { keys: ['←', '→'], label: 'Seek {step} s, or one frame when paused' },

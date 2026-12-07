@@ -5,6 +5,17 @@ and the version matches `package.json`.
 
 ## [Unreleased]
 
+### Fixed and added: next source, re-linking, fullscreen, keep on top
+
+- **Next source from the interface.** A **Next source** button sits beside the play controls (and on the source's row when unlinked), the source's right-click menu has **Next source**, and every
+  later episode in the Sources list has a **Play this source now** button. It plays that episode in place of the current one: the current one is cut where it is, any episodes between are skipped, and the chosen
+  one starts at once. `N` does the same. If the next episode is already on screen waiting, it is started instead.
+- **Fixed: the second source restarted when linking or unlinking.** Linking worked out the second episode's place by changing only its break, which cannot start it before the first one ends, and left an episode
+  that was played by hand marked as "waiting", so the player jumped back to the first episode or parked the second on its first frame. Linking now lines the chain up around the episode that is playing.
+- **Fullscreen also hides the controls** (theater mode), and leaving fullscreen brings them back as they were. Esc leaves fullscreen first. Turn it off in Preferences → Controls.
+- **Keep the window on top**, like picture-in-picture: a pin button on the player's top bar, the `A` key, and a switch in Preferences. It is remembered for the next start. Make the window small and press `T` for a
+  floating mini player. On Wayland the compositor decides: the app says so and suggests pinning the window there (Hyprland: `hyprctl dispatch pin`).
+
 ### Changed: a tidier interface
 
 Controls that appeared in several places on one screen now live in one.

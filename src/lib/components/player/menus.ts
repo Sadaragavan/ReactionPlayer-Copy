@@ -13,6 +13,7 @@ import {
   ChevronUp,
   Copy,
   ListPlus,
+  SkipForward,
   Gauge,
   LayoutGrid,
   RectangleHorizontal,
@@ -136,7 +137,11 @@ export function videoMenu(id: ID): MenuEntry[] {
     ...(audio ? [audio] : []),
     subtitleMenu(id),
     ...(v.role === 'source'
-      ? ([{ type: 'separator', id: 'sep-b' }, { id: 'add-source', label: 'Add another source…', icon: ListPlus, onSelect: () => (ui.addSourceOpen = true) }] as MenuEntry[])
+      ? ([
+          { type: 'separator', id: 'sep-b' },
+          ...(session.hasNextSource ? [{ id: 'next-source', label: v.waiting ? 'Start the next source' : 'Play the next source now', icon: SkipForward, hint: 'N', onSelect: () => playback.nextSource() }] : []),
+          { id: 'add-source', label: 'Add another source…', icon: ListPlus, onSelect: () => (ui.addSourceOpen = true) }
+        ] as MenuEntry[])
       : [])
   ];
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gapForStart, placementOf, sourceEndsEarly, sourceIndexAt, sourceRange, sourceSpans } from '../src/lib/engine/playlist';
+import { anchorItem, gapForStart, placementOf, sourceEndsEarly, sourceIndexAt, sourceRange, sourceSpans } from '../src/lib/engine/playlist';
 import { clampLocal, isActive, timelineRange } from '../src/lib/engine/timeline';
 
 const item = (duration: number, gapMs: number | null = null) => ({ duration, gapMs });
@@ -112,5 +112,69 @@ describe('the reaction outlasts the sources', () => {
     expect(sourceEndsEarly(100, 300)).toBe(true);
     expect(sourceEndsEarly(100, 104)).toBe(false);
     expect(sourceEndsEarly(null, 300)).toBe(false);
+  });
+});
+
+describe('cutting an episode short and skipping ahead', () => {
+  it('ends a trimmed episode where it was cut, so the next one starts there', () => {
+    const spans = sourceSpans([{ ...item(100), endsAt: 30 }, item(50, 0)], 0);
+    expect(spans[0]).toEqual({ start: 0, end: 30 });
+    expect(spans[1]).toEqual({ start: 30, end: 80 });
+  });
+
+  it('ignores a cut that is not shorter than the episode, or not set', () => {
+    expect(sourceSpans([{ ...item(100), endsAt: 500 }], 0)[0].end).toBe(100);
+    expect(sourceSpans([{ ...item(100), endsAt: 0 }], 0)[0].end).toBe(100);
+  });
+
+  it('gives a skipped episode no time, and starts the next where the last one ended', () => {
+    const spans = sourceSpans([{ ...item(100), endsAt: 40 }, { ...item(60, null), skipped: true }, item(50, 0)], 0);
+    expect(spans[1]).toEqual({ start: 40, end: 40 });
+    expect(spans[2]).toEqual({ start: 40, end: 90 });
+  });
+
+  it('lets the clock pass over a skipped episode', () => {
+    const spans = sourceSpans([{ ...item(100), endsAt: 40 }, { ...item(60, null), skipped: true }, item(50, 0)], 0);
+    expect(sourceIndexAt(spans, 39.9)).toBe(0);
+    expect(sourceIndexAt(spans, 40)).toBe(2);
+  });
+});
+
+describe('anchoring an episode at a point on the timeline', () => {
+  it('moves the first episode so a later one starts where it is playing', () => {
+    // Episode 2 is playing and lines up with timeline time 780 s; episode 1 is 600 s long.
+    const items = [item(600), item(500, null)];
+    const { firstOffsetMs, gaps } = anchorItem(items, 1, 780);
+    const spans = sourceSpans(items.map((it, j) => ({ ...it, gapMs: gaps[j] })), firstOffsetMs);
+    expect(spans[1].start).toBeCloseTo(780, 3);
+    expect(spans[0].end).toBeCloseTo(780, 3); // no break: the first episode now ends right where the second starts
+    expect(spans[0].start).toBeCloseTo(180, 3);
+  });
+
+  it('keeps an existing break before the episode', () => {
+    const items = [item(600), item(500, 5000)];
+    const { firstOffsetMs, gaps } = anchorItem(items, 1, 800);
+    const spans = sourceSpans(items.map((it, j) => ({ ...it, gapMs: gaps[j] })), firstOffsetMs);
+    expect(gaps[1]).toBe(5000);
+    expect(spans[1].start).toBeCloseTo(800, 3);
+    expect(spans[0].end).toBeCloseTo(795, 3);
+  });
+
+  it('leaves episodes after the anchored one alone', () => {
+    const items = [item(600), item(500, null), item(300, 2000)];
+    const { gaps } = anchorItem(items, 1, 700);
+    expect(gaps).toEqual([null, 0, 2000]);
+  });
+
+  it('anchors the first episode directly', () => {
+    expect(anchorItem([item(100)], 0, 12).firstOffsetMs).toBe(-12000);
+  });
+
+  it('counts a skipped episode as taking no time', () => {
+    const items = [{ ...item(100), endsAt: 40 }, { ...item(60, 0), skipped: true }, item(50, 0)];
+    const { firstOffsetMs, gaps } = anchorItem(items, 2, 200);
+    const spans = sourceSpans(items.map((it, j) => ({ ...it, gapMs: gaps[j] })), firstOffsetMs);
+    expect(spans[2].start).toBeCloseTo(200, 3);
+    expect(spans[0].start).toBeCloseTo(160, 3);
   });
 });

@@ -2,6 +2,7 @@
  * Two things the Dock and the Home menu both do, kept in one place so they cannot drift apart.
  */
 import { desktop } from '../platform';
+import { settings } from '../stores/settings.svelte';
 import { presets } from '../stores/presets.svelte';
 import { router } from '../stores/router.svelte';
 import { session } from '../stores/session.svelte';
@@ -49,4 +50,13 @@ export async function saveLayoutAsPreset(): Promise<void> {
     label: 'Open presets',
     run: () => router.go('presets')
   });
+}
+
+/** Floats the window above others, or puts it back (the picture-in-picture-like mode). Remembered for the next start. */
+export async function setKeepOnTop(on: boolean): Promise<void> {
+  if (!desktop) return;
+  const result = await desktop.setAlwaysOnTop(on);
+  ui.onTop = result.on;
+  settings.patchPlayback({ keepOnTop: result.on });
+  if (on && !result.on) ui.toast(result.note ?? 'The system did not let the window stay on top.', 'info');
 }

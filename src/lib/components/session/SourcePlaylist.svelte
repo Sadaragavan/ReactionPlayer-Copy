@@ -7,7 +7,7 @@
    * you start it; a number of seconds starts it by itself after that break. Drag an episode, or use its arrows, to
    * change the order.
    */
-  import { ChevronDown, ChevronUp, GripVertical, ListPlus, Play, X } from '@lucide/svelte';
+  import { ChevronDown, ChevronUp, GripVertical, ListPlus, Play, SkipForward, X } from '@lucide/svelte';
   import { playback } from '$lib/engine/playback.svelte';
   import { moveInTopFirst } from '$lib/engine/zorder';
   import { session } from '$lib/stores/session.svelte';
@@ -93,6 +93,8 @@
             </button>
             {#if i === current && v?.waiting}
               <IconButton size="sm" icon={Play} label="Start this source now" kbd="N" side="left" active onclick={() => playback.startNextSource()} />
+            {:else if i > current}
+              <IconButton size="sm" icon={SkipForward} label="Play this source now" side="left" onclick={() => playback.playSource(i)} />
             {/if}
             <IconButton size="sm" icon={ChevronUp} label="Move earlier" side="left" disabled={i === 0} onclick={() => session.moveSource(it.id, i - 1)} />
             <IconButton size="sm" icon={ChevronDown} label="Move later" side="left" disabled={i === items.length - 1} onclick={() => session.moveSource(it.id, i + 1)} />

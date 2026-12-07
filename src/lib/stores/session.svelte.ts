@@ -13,7 +13,7 @@ import { usesDemoClips, warmDemoClips } from '../engine/demo';
 import { parseConfig } from '../engine/importConfig';
 import { buildLayout, slotsToCoordinates } from '../engine/layouts';
 import { type FsFileHandle, type PickedFile, aliasMedia, fileFor, forget, mediaItems, registerFile, restoreSessionMedia } from '../engine/media';
-import { gapForStart, mirrorCurrentItem, sourceSpans, type Span } from '../engine/playlist';
+import { anchorItem, gapForStart, mirrorCurrentItem, sourceSpans, type Span } from '../engine/playlist';
 import { migrateSession } from '../engine/migrate';
 import { type NewSessionInput, buildSession, cloneSession, exportConfig } from '../engine/sessionFactory';
 import { offsetsFromLocals, rebaseOffsets } from '../engine/timeline';
@@ -221,8 +221,9 @@ class SessionStore {
 
   setDuration(id: ID, duration: number): void {
     const v = this.video(id);
-    if (!v || !Number.isFinite(duration) || Math.abs(v.duration - duration) <= 0.001) return;
-    const item = v.sources?.[v.sourceIndex ?? 0];
+    const item = v?.sources?.[v.sourceIndex ?? 0];
+    // A playlist layer's own duration may be cut short; compare with the episode's real length.
+    if (!v || !Number.isFinite(duration) || Math.abs((item?.duration ?? v.duration) - duration) <= 0.001) return;
     if (item) {
       item.duration = duration;
       this.#mirror(v);
@@ -250,6 +251,12 @@ class SessionStore {
   /** The source layer: the one a playlist lives in. */
   get sourceVideo(): SessionVideo | undefined {
     return this.current?.videos.find((v) => v.role === 'source');
+  }
+
+  /** Whether there is another episode to play after the one on screen (or one on screen waiting to be started). */
+  get hasNextSource(): boolean {
+    const v = this.sourceVideo;
+    return !!v?.sources && (!!v.waiting || (v.sourceIndex ?? 0) < v.sources.length - 1);
   }
 
   /** Where each item of a playlist sits on the timeline. */
@@ -374,18 +381,54 @@ class SessionStore {
     return true;
   }
 
-  /** Writes an offset onto a layer. For a playlist, the first episode moves the whole chain and a later one changes its break. */
+  /**
+   * Writes an offset onto a layer. For a playlist: the first episode moves the whole chain; a later one changes its break, or,
+   * when it would have to start before the one before it ends (or it was never started), moves the chain so it lines up.
+   */
   #writeOffset(v: SessionVideo, ms: number): void {
     const rounded = Math.round(ms);
-    if (!v.sources) {
+    const items = v.sources;
+    if (!items) {
       v.offsetMs = rounded;
       return;
     }
-    if (v.waiting) return;
     const i = v.sourceIndex ?? 0;
-    if (i === 0) v.firstOffsetMs = rounded;
-    else v.sources[i].gapMs = Math.max(0, (v.sources[i].gapMs ?? 0) - (rounded - v.offsetMs));
+    if (i > 0 && !v.waiting && items[i].gapMs !== null) {
+      // A later start (a smaller offset) means a longer break.
+      const gap = items[i].gapMs! - (rounded - v.offsetMs);
+      if (gap >= 0) {
+        items[i].gapMs = Math.round(gap);
+        this.#mirror(v);
+        return;
+      }
+    }
+    const { firstOffsetMs, gaps } = anchorItem(items, i, -rounded / 1000);
+    v.firstOffsetMs = firstOffsetMs;
+    gaps.forEach((g, j) => {
+      if (j > 0 && j <= i) items[j].gapMs = g;
+    });
     this.#mirror(v);
+  }
+
+  /**
+   * Plays a later episode now, in place of the current one: the current one is cut where it is, any between are skipped, and the
+   * chosen one starts at timeline time `clock`. False when there is nothing later to play.
+   */
+  playSourceNow(index: number, clock: number): boolean {
+    const v = this.sourceVideo;
+    const items = v?.sources;
+    const cur = v?.sourceIndex ?? 0;
+    if (!v || !items || index <= cur || index >= items.length) return false;
+    const start = this.spansOf(v)[cur]?.start;
+    if (v.waiting || start === null || start === undefined) items[cur].skipped = true;
+    else if (items[cur].duration <= 0 || clock - start < items[cur].duration) items[cur].endsAt = Math.max(0.05, clock - start);
+    for (let j = cur + 1; j < index; j++) items[j].skipped = true;
+    Object.assign(items[index], { skipped: false, endsAt: undefined, gapMs: 0 });
+    v.sourceIndex = index;
+    v.currentTime = 0;
+    this.#mirror(v);
+    this.schedule();
+    return true;
   }
 
   /** Called by the engine; saves lazily so playback never thrashes storage. */

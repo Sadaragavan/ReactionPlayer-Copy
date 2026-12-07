@@ -5,9 +5,10 @@
    * It fades with the rest of the HUD (see hud.svelte.ts) and, in theater mode,
    * floats over the picture instead of pushing it down.
    */
-  import { House, Keyboard, Lock, LockOpen, Maximize, Minimize, PanelRight, RectangleHorizontal, Save } from '@lucide/svelte';
+  import { House, Keyboard, Lock, LockOpen, Maximize, Minimize, PanelRight, Pin, PinOff, RectangleHorizontal, Save } from '@lucide/svelte';
   import IconButton from '$lib/components/ui/IconButton.svelte';
-  import { saveLayoutAsPreset } from '$lib/engine/appActions';
+  import { saveLayoutAsPreset, setKeepOnTop } from '$lib/engine/appActions';
+  import { desktop } from '$lib/platform';
   import { playback } from '$lib/engine/playback.svelte';
   import { router } from '$lib/stores/router.svelte';
   import { session } from '$lib/stores/session.svelte';
@@ -113,6 +114,9 @@
   <IconButton icon={PanelRight} label="Layers" side="bottom" active={panelOpen} onclick={ontogglepanel} />
   <span class="mx-1 h-5 w-px bg-line"></span>
   <IconButton icon={Save} label="Save session" side="bottom" onclick={saveNow} />
+  {#if desktop}
+    <IconButton icon={ui.onTop ? PinOff : Pin} label={ui.onTop ? 'Stop keeping the window on top' : 'Keep the window on top'} kbd="A" side="bottom" active={ui.onTop} onclick={() => void setKeepOnTop(!ui.onTop)} />
+  {/if}
   <IconButton icon={Keyboard} label="Keyboard shortcuts" kbd="?" side="bottom" onclick={() => (ui.shortcutsOpen = true)} />
   <IconButton
     icon={RectangleHorizontal}

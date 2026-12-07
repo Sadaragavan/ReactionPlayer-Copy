@@ -12,6 +12,7 @@
   import Segmented from '$lib/components/ui/Segmented.svelte';
   import Slider from '$lib/components/ui/Slider.svelte';
   import Switch from '$lib/components/ui/Switch.svelte';
+  import { setKeepOnTop } from '$lib/engine/appActions';
   import { playback as playbackEngine } from '$lib/engine/playback.svelte';
   import { desktop } from '$lib/platform';
   import { clearAllLocalData } from '$lib/stores/persistence';
@@ -165,6 +166,16 @@
   <SettingRow title="Stay while paused" hint="Keep the controls on screen whenever nothing is playing.">
     <Switch label="Keep controls visible while paused" checked={p.keepHudWhilePaused} onchange={(v) => settings.patchPlayback({ keepHudWhilePaused: v })} />
   </SettingRow>
+
+  <SettingRow title="Fullscreen hides the controls" hint="Going fullscreen also switches on theater mode. Leaving it brings the controls back as they were.">
+    <Switch label="Fullscreen hides the controls" checked={p.fullscreenTheater} onchange={(v) => settings.patchPlayback({ fullscreenTheater: v })} />
+  </SettingRow>
+
+  {#if desktop}
+    <SettingRow title="Keep the window on top" hint="Floats the window above others, like picture-in-picture. Also on the player's top bar (A).">
+      <Switch label="Keep the window on top" checked={ui.onTop} onchange={(v) => void setKeepOnTop(v)} />
+    </SettingRow>
+  {/if}
 
   <SettingRow title="Keyboard shortcuts" hint="Space, L, T, F, N, [ and ], the arrows and more. Press ? anywhere to see them.">
     <Button variant="secondary" icon={Keyboard} onclick={() => (ui.shortcutsOpen = true)}>Show shortcuts</Button>

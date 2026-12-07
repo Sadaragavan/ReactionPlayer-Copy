@@ -81,6 +81,10 @@ any distribution: `chmod +x reaction-player-*.AppImage && ./reaction-player-*.Ap
 - **Audio tracks and subtitles.** Right-click a layer → **Audio track** to pick among a file's audio tracks (languages, commentary), and
   **Subtitles** to show a text track stored in the video (MKV, WebM, MP4), a subtitle file next to it, or any `.srt`, `.vtt`, `.ass` or `.ssa` you load.
   Subtitles can be shifted in time. Picture-based PGS subtitles (Blu-ray rips) are shown too; VobSub (DVD) and DVB are not.
+- **Playing the next source early.** The Next source button, the layer menu, `N` and the **Play this source now** buttons in the Sources list switch to a later episode right away: the current one is cut where it is,
+  any in between are skipped, and the new one plays from its start.
+- **Keep on top.** The pin button on the top bar (or `A`) floats the window above others. Shrink the window and turn on theater mode (`T`) for a picture-in-picture-style player. On Wayland the compositor decides whether a window
+  can float; in Hyprland use `hyprctl dispatch pin`.
 - **Videos of different lengths.** The timeline is the union of all footage. A video that has not started yet, or
   has ended, waits on its first or last frame while the others play, and playback stops when every video has ended.
 - **Copy frame** (right-click a layer) puts that video's current picture, with its crop, on the system clipboard through
@@ -92,9 +96,10 @@ any distribution: `chmod +x reaction-player-*.AppImage && ./reaction-player-*.Ap
 | --- | --- |
 | `Space` | Play or pause everything (unlinked: the active clip, the last one you clicked) |
 | `L` | Link or unlink the timelines |
-| `N` | Start the next source, which waits on its first frame |
+| `N` | Play the next source now, in place of the current one (or start it if it is waiting) |
+| `A` | Keep the window on top, like picture-in-picture |
 | `T` | Theater mode |
-| `F` | Fullscreen (the native window) |
+| `F` | Fullscreen (the native window); it also hides the controls, like `T` |
 | `←` `→` | Seek by the Preferences step (5 s by default); one frame while paused |
 | `Shift` + `←` `→` | Always the full step, even while paused |
 | `,` `.` | One frame back or forward |

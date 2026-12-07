@@ -27,7 +27,9 @@
   import { session } from '$lib/stores/session.svelte';
   import { settings } from '$lib/stores/settings.svelte';
   import { ui } from '$lib/stores/ui.svelte';
-  import { toggleFullscreen } from '$lib/utils/fullscreen';
+  import { setKeepOnTop } from '$lib/engine/appActions';
+  import { desktop } from '$lib/platform';
+  import { isFullscreen, onFullscreenChange, toggleFullscreen } from '$lib/utils/fullscreen';
 
   // Must run before the <video> elements mount: resets the engine to this session's saved place.
   playback.bind();
@@ -62,9 +64,25 @@
     }
   });
 
+  /** Fullscreen is for watching: it also hides the controls, and leaving it puts them back as they were. */
+  let theaterBeforeFullscreen: boolean | null = null;
   onMount(() => {
     hud.poke();
-    return () => hud.destroy();
+    const stopFullscreen = onFullscreenChange((on) => {
+      const cur = session.current;
+      if (!cur) return;
+      if (on && settings.playback.fullscreenTheater) {
+        theaterBeforeFullscreen = cur.isTheaterMode;
+        session.setTheater(true);
+      } else if (!on && theaterBeforeFullscreen !== null) {
+        session.setTheater(theaterBeforeFullscreen);
+        theaterBeforeFullscreen = null;
+      }
+    });
+    return () => {
+      stopFullscreen();
+      hud.destroy();
+    };
   });
 
   onDestroy(() => {
@@ -131,7 +149,7 @@
         break;
       case 'n':
         // The next source is on its first frame, waiting: start it.
-        if (!playback.startNextSource()) return;
+        if (!playback.nextSource()) return;
         break;
       case 't':
         session.setTheater(!s.isTheaterMode);
@@ -162,8 +180,13 @@
         else playback.skip(dir * step, clip ?? undefined);
         break;
       }
+      case 'a':
+        if (!desktop) return;
+        void setKeepOnTop(!ui.onTop);
+        break;
       case 'Escape':
-        if (s.isTheaterMode) session.setTheater(false);
+        if (isFullscreen()) void toggleFullscreen();
+        else if (s.isTheaterMode) session.setTheater(false);
         else if (session.selectedId) session.select(null);
         else if (panelOpen) panelOpen = false;
         else return;

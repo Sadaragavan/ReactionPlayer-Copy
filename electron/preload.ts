@@ -23,6 +23,9 @@ const api: ElectronAPI = {
     return () => ipcRenderer.removeListener('rp:fullscreen', handler);
   },
 
+  setAlwaysOnTop: (on) => invoke('rp:ontop:set', on),
+  isAlwaysOnTop: () => invoke('rp:ontop:get'),
+
   pickVideos: (multiple) => invoke('rp:pick-videos', multiple),
   pathForFile(file) {
     try {

@@ -150,6 +150,11 @@ and picture extensions. On open, `restoreSessionMedia` checks that each path sti
 In a browser the registry keeps blob URLs and File System Access handles instead. The sample clips use a `demo:source` /
 `demo:reaction` scheme (`engine/demo.ts`), so saved demo sessions survive a rebuild that changes the hashed asset names.
 
+## Quiet player
+
+`ui.quiet` is true while `Session.svelte` is mounted: `ui.toast()` drops its message (an error goes to `console.warn`). Anything the player needs to say is shown in place by the control it concerns:
+the Save button's icon, the lit Next source button, the Sources panel (`reactionOutlastsSources()`), the pin button's label (`ui.onTopNote`), the badge on a layer whose audio is converting.
+
 ## Color theme
 
 All colors are CSS custom properties: Tailwind's `@theme` tokens (`--color-accent`, `--color-fg`…) and, for Home, `--ember*` and `--paper*` (with `*-rgb` triples for `rgb(var(--ember-rgb) / 0.4)`).

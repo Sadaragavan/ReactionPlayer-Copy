@@ -80,7 +80,7 @@
     <IconButton size="sm" icon={ChevronLeft} label="Back one frame ({role})" onclick={() => void playback.step(-1, video.id)} />
     <IconButton size="sm" icon={ChevronRight} label="Forward one frame ({role})" onclick={() => void playback.step(1, video.id)} />
     {#if video.role === 'source' && session.hasNextSource}
-      <IconButton size="sm" icon={SkipForward} label="Play the next source now" kbd="N" onclick={() => playback.nextSource()} />
+      <IconButton size="sm" icon={SkipForward} label={video.waiting ? 'Start the next source' : 'Play the next source now'} kbd="N" active={!!video.waiting} onclick={() => playback.nextSource()} />
     {/if}
   </div>
 

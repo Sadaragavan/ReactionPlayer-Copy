@@ -18,14 +18,24 @@ class UIStore {
   addSourceOpen = $state(false);
   /** Whether the window is floating above others (desktop only). */
   onTop = $state(false);
+  /** Why the window could not be kept on top here (shown in the pin button's label), or null. */
+  onTopNote = $state<string | null>(null);
   /** Set when a wallpaper with colors in it has just been picked: asks whether to use them. */
   themeOffer = $state<{ swatches: { accent: { l: number; c: number; h: number }; accent2: { l: number; c: number; h: number } } } | null>(null);
-  /** Sessions whose “play another source?” question was dismissed, keyed by session and number of sources. */
-  sourcePromptDismissed = $state<Record<string, true>>({});
 
   #nextId = 1;
 
+  /**
+   * True while the player is on screen: nothing pops up over the video. Messages are dropped (errors go to the console), and what
+   * they said is shown in place instead: the Save button's icon, the Layers panel, the lanes.
+   */
+  quiet = $state(false);
+
   toast(message: string, kind: ToastKind = 'info', action?: Toast['action']): number {
+    if (this.quiet) {
+      if (kind === 'error') console.warn(message);
+      return -1;
+    }
     const id = this.#nextId++;
     this.toasts = [...this.toasts.slice(-2), { id, kind, message, action }];
     const ttl = action ? 7000 : kind === 'error' ? 5200 : 3000;

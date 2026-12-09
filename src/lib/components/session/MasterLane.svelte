@@ -97,7 +97,7 @@
     <IconButton size="sm" icon={ChevronLeft} label="Back one frame" kbd="," onclick={() => void playback.step(-1)} />
     <IconButton size="sm" icon={ChevronRight} label="Forward one frame" kbd="." onclick={() => void playback.step(1)} />
     {#if session.hasNextSource}
-      <IconButton size="sm" icon={SkipForward} label={session.sourceVideo?.waiting ? 'Start the next source' : 'Play the next source now'} kbd="N" onclick={() => playback.nextSource()} />
+      <IconButton size="sm" icon={SkipForward} label={session.sourceVideo?.waiting ? 'Start the next source' : 'Play the next source now'} kbd="N" active={!!session.sourceVideo?.waiting} onclick={() => playback.nextSource()} />
     {/if}
   </div>
 

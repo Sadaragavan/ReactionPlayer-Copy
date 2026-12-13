@@ -5,7 +5,7 @@
    * It fades with the rest of the HUD (see hud.svelte.ts) and, in theater mode,
    * floats over the picture instead of pushing it down.
    */
-  import { House, Keyboard, Lock, LockOpen, Maximize, Minimize, PanelRight, Pin, PinOff, RectangleHorizontal, Save } from '@lucide/svelte';
+  import { Check, House, Keyboard, Lock, LockOpen, Maximize, Minimize, PanelRight, Pin, PinOff, RectangleHorizontal, Save, SlidersHorizontal, TriangleAlert } from '@lucide/svelte';
   import IconButton from '$lib/components/ui/IconButton.svelte';
   import { saveLayoutAsPreset, setKeepOnTop } from '$lib/engine/appActions';
   import { desktop } from '$lib/platform';
@@ -56,12 +56,32 @@
     el.select();
   }
 
+  /** What the Save button shows after it was used: a tick, or a warning. Nothing pops up over the video. */
+  let saved = $state<'ok' | 'failed' | null>(null);
+  let savedTimer: ReturnType<typeof setTimeout> | undefined;
+  function flash(result: 'ok' | 'failed') {
+    saved = result;
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(() => (saved = null), result === 'ok' ? 1600 : 4000);
+  }
+
   async function saveNow() {
     const thumb = playback.thumbnail();
     if (thumb) session.setThumbnail(thumb);
-    if (await session.save()) {
-      ui.toast('Session saved. Find it under Continue and Load session.', 'success', { label: session.current?.presetId ? 'Update preset' : 'Save layout as preset', run: () => void saveLayoutAsPreset() });
-    } else ui.toast('Couldn’t save the session.', 'error');
+    flash((await session.save()) ? 'ok' : 'failed');
+  }
+
+  /** Save: the session (listed under Continue and Load session), or its layout as a preset. */
+  function openSaveMenu(e: MouseEvent & { currentTarget: HTMLElement }) {
+    ui.openMenuAt(e.currentTarget, [
+      { id: 'save-session', label: 'Save session', icon: Save, onSelect: () => void saveNow() },
+      {
+        id: 'save-preset',
+        label: session.current?.presetId ? 'Update layout preset' : 'Save layout as preset',
+        icon: SlidersHorizontal,
+        onSelect: async () => flash((await saveLayoutAsPreset()) ? 'ok' : 'failed')
+      }
+    ]);
   }
 </script>
 
@@ -113,9 +133,15 @@
   />
   <IconButton icon={PanelRight} label="Layers" side="bottom" active={panelOpen} onclick={ontogglepanel} />
   <span class="mx-1 h-5 w-px bg-line"></span>
-  <IconButton icon={Save} label="Save session" side="bottom" onclick={saveNow} />
+  <IconButton
+    icon={saved === 'ok' ? Check : saved === 'failed' ? TriangleAlert : Save}
+    label={saved === 'failed' ? 'Couldn’t save' : saved === 'ok' ? 'Saved' : 'Save'}
+    side="bottom"
+    active={saved === 'ok'}
+    onclick={openSaveMenu}
+  />
   {#if desktop}
-    <IconButton icon={ui.onTop ? PinOff : Pin} label={ui.onTop ? 'Stop keeping the window on top' : 'Keep the window on top'} kbd="A" side="bottom" active={ui.onTop} onclick={() => void setKeepOnTop(!ui.onTop)} />
+    <IconButton icon={ui.onTop ? PinOff : Pin} label={ui.onTop ? 'Stop keeping the window on top' : (ui.onTopNote ?? 'Keep the window on top')} kbd="A" side="bottom" active={ui.onTop} onclick={() => void setKeepOnTop(!ui.onTop)} />
   {/if}
   <IconButton icon={Keyboard} label="Keyboard shortcuts" kbd="?" side="bottom" onclick={() => (ui.shortcutsOpen = true)} />
   <IconButton

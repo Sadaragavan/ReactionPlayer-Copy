@@ -5,6 +5,15 @@ and the version matches `package.json`.
 
 ## [Unreleased]
 
+### Changed: nothing pops up over the video
+
+- While the player is open, no message pops up: toasts are dropped (errors still go to the console) and the "Next source ready" and "play another source?" bars are gone. What they said now shows in place:
+  - **Save** is a small menu (Save session, Save layout as preset or Update layout preset), and the button turns into a tick when it worked or a warning when it did not.
+  - The **Next source** button lights up while the next episode is waiting to be started.
+  - The Sources panel says "The reaction runs longer than the source" in the accent color (threshold: Preferences → Ask about another source).
+  - The pin button's label says why the window cannot be kept on top (Wayland).
+- Messages work as before everywhere else (Home, Load, Presets, Settings). Hover tips and the menus you open yourself are unchanged.
+
 ### Fixed and added: next source, re-linking, fullscreen, keep on top
 
 - **Next source from the interface.** A **Next source** button sits beside the play controls (and on the source's row when unlinked), the source's right-click menu has **Next source**, and every

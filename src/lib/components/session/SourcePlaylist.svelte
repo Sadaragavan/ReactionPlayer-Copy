@@ -8,6 +8,7 @@
    * change the order.
    */
   import { ChevronDown, ChevronUp, GripVertical, ListPlus, Play, SkipForward, X } from '@lucide/svelte';
+  import { reactionOutlastsSources } from '$lib/engine/appActions';
   import { playback } from '$lib/engine/playback.svelte';
   import { moveInTopFirst } from '$lib/engine/zorder';
   import { session } from '$lib/stores/session.svelte';
@@ -58,7 +59,9 @@
   </div>
 
   {#if items.length < 2}
-    <p class="mt-1.5 text-[12px] leading-snug text-fg-3">Add more episodes to play after this one.</p>
+    <p class="mt-1.5 text-[12px] leading-snug {reactionOutlastsSources() ? 'text-accent' : 'text-fg-3'}">
+      {reactionOutlastsSources() ? 'The reaction runs longer than the source. Add the next episode?' : 'Add more episodes to play after this one.'}
+    </p>
   {:else}
     <ol class="mt-2 flex flex-col">
       {#each items as it, i (it.id)}
@@ -126,5 +129,8 @@
         </li>
       {/each}
     </ol>
+    {#if reactionOutlastsSources()}
+      <p class="mt-2 text-[12px] leading-snug text-accent">The reaction runs longer than the sources. Add the next episode?</p>
+    {/if}
   {/if}
 </section>

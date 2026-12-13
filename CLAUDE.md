@@ -38,6 +38,7 @@ CI (`.github/workflows/build-desktop.yml`) repeats the checks and builds install
 - A track Chromium cannot decode (`playable: false`) must go through `playback.refreshAudio` and the converted-audio sidecar; never assume `video.audioTracks` lists every track.
 - Subtitles are read by `electron/tracks.ts`, not by Chromium (it exposes none). Keep `AudioVideoTracks` on in `main.ts`; without it every file seems to have one audio track.
 - Colors come from the theme variables in `src/app.css` (`bg-accent`, `var(--ember-rgb)`…), never a hard-coded yellow or amber, so the wallpaper theme can recolor them. Pass plain data (not `$state` proxies) over IPC.
+- Nothing pops up over the video: while the player is open `ui.toast` is silent (`ui.quiet`). Do not add a toast or a banner to the player; show the state in the control it belongs to.
 - There are no plans, tiers or limits other than four videos (`MAX_VIDEOS`). Do not bring gating back.
 - Anything the page may ask of the system goes through `window.electronAPI` (`src/shared/api.ts`, `electron/preload.ts`) and must
   still have a browser fallback via `$lib/platform`. IPC handlers check the sender (`trusted` in `electron/main.ts`).

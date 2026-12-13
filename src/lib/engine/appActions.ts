@@ -9,6 +9,7 @@ import { session } from '../stores/session.svelte';
 import { ui } from '../stores/ui.svelte';
 import { coordinatesToSlots } from './layouts';
 import { playback } from './playback.svelte';
+import { sourceEndsEarly, sourceRange } from './playlist';
 
 /** Reopens the last session and goes to the player. */
 export async function continueLast(): Promise<void> {
@@ -32,9 +33,9 @@ export async function quitApp(): Promise<void> {
  * Saves the open session's layout (where every layer sits, its crop and its stacking) as a custom preset, shown in Presets and
  * offered when starting a new session. A session that already has a preset of its own updates that one instead of adding another.
  */
-export async function saveLayoutAsPreset(): Promise<void> {
+export async function saveLayoutAsPreset(): Promise<boolean> {
   const s = session.current;
-  if (!s) return;
+  if (!s) return false;
   const existing = s.presetId ? presets.custom.find((p) => p.id === s.presetId) : undefined;
   const saved = await presets.save({
     id: existing?.id,
@@ -50,6 +51,7 @@ export async function saveLayoutAsPreset(): Promise<void> {
     label: 'Open presets',
     run: () => router.go('presets')
   });
+  return true;
 }
 
 /** Floats the window above others, or puts it back (the picture-in-picture-like mode). Remembered for the next start. */
@@ -57,6 +59,26 @@ export async function setKeepOnTop(on: boolean): Promise<void> {
   if (!desktop) return;
   const result = await desktop.setAlwaysOnTop(on);
   ui.onTop = result.on;
+  ui.onTopNote = on && !result.on ? (result.note ?? 'The system did not let the window stay on top.') : null;
   settings.patchPlayback({ keepOnTop: result.on });
-  if (on && !result.on) ui.toast(result.note ?? 'The system did not let the window stay on top.', 'info');
+}
+
+/**
+ * Whether the reaction runs well past everything the source layer can show, so another source is probably missing (the threshold is
+ * Preferences → "Ask about another source"). Needs every length to be known. Shown quietly in the Sources panel.
+ */
+export function reactionOutlastsSources(): boolean {
+  const s = session.current;
+  const source = session.sourceVideo;
+  const reaction = s?.videos.find((v) => v.role === 'reaction');
+  const slack = settings.playback.sourcePromptMinutes * 60;
+  if (!s || !source || !reaction || !(reaction.duration > 0) || slack <= 0) return false;
+  const items = source.sources ?? [{ duration: source.duration }];
+  if (items.some((it) => !(it.duration > 0))) return false;
+  if (source.sources && source.waiting) return false; // a later episode is already there to play
+  if (s.isLinked) {
+    const span = source.sources ? sourceRange(session.spansOf(source)) : { start: -source.offsetMs / 1000, end: source.duration - source.offsetMs / 1000 };
+    return sourceEndsEarly(span?.end ?? null, reaction.duration - reaction.offsetMs / 1000, slack);
+  }
+  return sourceEndsEarly(items.reduce((sum, it) => sum + it.duration, 0), reaction.duration, slack);
 }

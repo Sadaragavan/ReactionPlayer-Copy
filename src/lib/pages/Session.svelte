@@ -18,7 +18,6 @@
   import { Hud } from '$lib/components/session/hud.svelte';
   import LayersPanel from '$lib/components/session/LayersPanel.svelte';
   import { PANEL_W, TOP_H, dockHeight, laneCount } from '$lib/components/session/metrics';
-  import SourcePrompt from '$lib/components/session/SourcePrompt.svelte';
   import TopBar from '$lib/components/session/TopBar.svelte';
   import Transport from '$lib/components/session/Transport.svelte';
   import { playback } from '$lib/engine/playback.svelte';
@@ -68,6 +67,9 @@
   let theaterBeforeFullscreen: boolean | null = null;
   onMount(() => {
     hud.poke();
+    // Nothing pops up over the video while the player is open.
+    ui.quiet = true;
+    ui.toasts = [];
     const stopFullscreen = onFullscreenChange((on) => {
       const cur = session.current;
       if (!cur) return;
@@ -80,6 +82,7 @@
       }
     });
     return () => {
+      ui.quiet = false;
       stopFullscreen();
       hud.destroy();
     };
@@ -224,8 +227,6 @@
       onhover={(on) => hud.hover(on)}
       onhome={leave}
     />
-
-    <SourcePrompt top={(hud.visible ? TOP_H : 0) + 10} />
 
     <LayersPanel
       open={panelOpen && !theater}

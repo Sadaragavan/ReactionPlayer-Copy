@@ -10,6 +10,7 @@
   "license": "UNLICENSED",
   "main": "./out/main/index.js",
   "scripts": {
+    "postinstall": "install-electron",
     "dev": "electron-vite dev",
     "dev:web": "vite",
     "build": "electron-vite build",

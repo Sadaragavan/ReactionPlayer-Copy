@@ -18,10 +18,10 @@
     "preview": "electron-vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.web.json --fail-on-warnings && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
-    "dist": "npm run build && electron-builder --publish never",
-    "dist:linux": "npm run build && electron-builder --linux --publish never",
-    "dist:win": "npm run build && electron-builder --win --publish never",
-    "dist:mac": "npm run build && electron-builder --mac --publish never"
+    "dist": "pnpm run build && electron-builder --publish never",
+    "dist:linux": "pnpm run build && electron-builder --linux --publish never",
+    "dist:win": "pnpm run build && electron-builder --win --publish never",
+    "dist:mac": "pnpm run build && electron-builder --mac --publish never"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.1",

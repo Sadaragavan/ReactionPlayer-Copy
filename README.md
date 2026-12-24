@@ -19,6 +19,9 @@ npm run build      # production bundle in out/
 npm run preview    # run that bundle in Electron
 ```
 
+With pnpm, run `pnpm import` once (it copies the versions from `package-lock.json`), then `pnpm install` and
+`pnpm run dev`. CI uses npm, so after adding or updating a dependency, update `package-lock.json` too.
+
 ## Package and install
 
 | Command | Output in `release/` |

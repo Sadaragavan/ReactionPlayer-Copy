@@ -5,3 +5,6 @@ out
 release
 *.local
 .DS_Store
+
+# Made by `pnpm import`; package-lock.json is the lockfile that CI uses.
+pnpm-lock.yaml

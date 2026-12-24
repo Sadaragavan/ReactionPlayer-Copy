@@ -1,0 +1,6 @@
+# Read by pnpm only; npm ignores this file.
+allowBuilds:
+  '@ffmpeg-installer/darwin-arm64': true
+  '@ffmpeg-installer/darwin-x64': true
+  '@ffmpeg-installer/linux-x64': true
+  electron-winstaller: false

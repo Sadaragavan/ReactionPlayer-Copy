@@ -1,6 +1,3 @@
-<<<<<<< HEAD
-Read AGENTS.md, docs/PROGRESS.md, and docs/ARCHITECTURE.md from Project Knowledge before responding. Follow every invariant in AGENTS.md strictly. Never assume you can commit directly to the repository; output concrete specs, severity-ranked review findings, or unified diffs for local application.
-=======
 # Reaction Player
 
 An Electron desktop app (Svelte 5, Vite 8, Tailwind 4): a black canvas where a reaction video and a source video play in
@@ -53,4 +50,3 @@ CI (`.github/workflows/build-desktop.yml`) repeats the checks and builds install
 
 - Work on `main` in small commits whose messages say why. Never force-push `main`.
 - Follow the attribution lines the session gives for commit messages and pull requests.
->>>>>>> 211ae700358750ad70285051b6d591b45ea2259c

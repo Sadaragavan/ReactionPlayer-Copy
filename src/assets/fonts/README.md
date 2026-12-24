@@ -1,11 +1,8 @@
 # Fonts
 
-Both families are bundled as local woff2 files, so the app makes no font requests, and both are licensed under the
-SIL Open Font License 1.1.
+Bundled as local files, so the app makes no font requests. Both use the SIL Open Font License 1.1.
 
-| File | Family | Used for |
-| --- | --- | --- |
-| `archivo-latin-wdth.woff2` | Archivo, variable (weight and width) | All interface text |
-| `cinzel-latin-wght.woff2` | Cinzel, variable (weight), Latin subset | The Home menu only |
-
-The Cinzel license and copyright notice are in `OFL-Cinzel.txt`.
+| File | Family | Used for | License file |
+| --- | --- | --- | --- |
+| `archivo-latin-wdth.woff2` | Archivo, variable weight and width | All interface text | Missing: add before a release |
+| `cinzel-latin-wght.woff2` | Cinzel, variable weight, Latin subset | Home menu only | `OFL-Cinzel.txt` |

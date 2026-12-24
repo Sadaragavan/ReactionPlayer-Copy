@@ -21,6 +21,8 @@
   import TopBar from '$lib/components/session/TopBar.svelte';
   import Transport from '$lib/components/session/Transport.svelte';
   import { playback } from '$lib/engine/playback.svelte';
+  import { PLAYBACK_RATES } from '$lib/constants';
+  import { commandFor } from '$lib/engine/keymap';
   import type { ZOp } from '$lib/engine/zorder';
   import { router } from '$lib/stores/router.svelte';
   import { session } from '$lib/stores/session.svelte';
@@ -125,79 +127,74 @@
 
   function onkeydown(e: KeyboardEvent) {
     hud.poke();
-    if (!s || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!s || e.defaultPrevented) return;
     if (typing(e.target) || ui.menu || ui.shortcutsOpen || ui.newSessionOpen || ui.addSourceOpen) return;
-
-    // [ and ] reorder the selected layer; Shift goes all the way. The physical key is used so every keyboard layout works.
-    if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
-      const op: ZOp = e.code === 'BracketRight' ? (e.shiftKey ? 'front' : 'forward') : e.shiftKey ? 'back' : 'backward';
-      if (session.selectedId && !session.isLocked) session.reorderLayer(session.selectedId, op);
-      else ui.toast(session.isLocked ? 'Unlock the layers to change their order.' : 'Select a layer first.', 'info');
-      e.preventDefault();
-      return;
-    }
-
-    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    const step = settings.playback.seekStepSec;
-    // Linked, the shortcuts act on the whole frame. Unlinked, they act on the active clip (the last one clicked or selected).
+    const cmd = commandFor(e, settings.playback.seekStepSec);
+    if (!cmd) return;
+    // Linked, keys act on the whole frame. Unlinked, on the active clip (the last one clicked or selected).
     const clip = s.isLinked ? null : (session.activeVideo?.id ?? null);
-
-    switch (key) {
-      case ' ':
+    const target = session.video(clip ?? session.master?.id ?? '');
+    e.preventDefault();
+    switch (cmd.do) {
+      case 'toggle':
         if (clip) playback.toggleVideo(clip);
         else playback.toggle();
         break;
-      case 'l':
+      case 'stop':
+        playback.stop(clip ?? undefined);
+        break;
+      case 'next':
+        playback.nextSource();
+        break;
+      case 'previous':
+        playback.previousSource();
+        break;
+      case 'jump':
+        playback.skip(cmd.seconds, clip ?? undefined);
+        break;
+      case 'frame':
+        void playback.step(cmd.dir, clip ?? undefined);
+        break;
+      case 'volume':
+        if (target) session.setVolume(target.id, (target.muted ? 0 : target.volume) + cmd.dir * 0.05);
+        break;
+      case 'mute':
+        if (target) session.toggleMute(target.id);
+        break;
+      case 'rate': {
+        if (!target) break;
+        const i = PLAYBACK_RATES.findIndex((r) => r >= target.playbackRate);
+        const next = PLAYBACK_RATES[Math.min(PLAYBACK_RATES.length - 1, Math.max(0, i + cmd.dir))];
+        session.setRate(target.id, cmd.dir === 0 ? 1 : next);
+        break;
+      }
+      case 'layer': {
+        const op: ZOp = cmd.dir > 0 ? (cmd.all ? 'front' : 'forward') : cmd.all ? 'back' : 'backward';
+        if (session.selectedId && !session.isLocked) session.reorderLayer(session.selectedId, op);
+        break;
+      }
+      case 'link':
         playback.setLinked(!s.isLinked);
         break;
-      case 'n':
-        // The next source is on its first frame, waiting: start it.
-        if (!playback.nextSource()) return;
-        break;
-      case 't':
+      case 'theater':
         session.setTheater(!s.isTheaterMode);
         break;
-      case 'f':
+      case 'fullscreen':
         void toggleFullscreen();
         break;
-      case 'm': {
-        const target = clip ?? session.master?.id;
-        if (target) session.toggleMute(target);
-        break;
-      }
-      case 'p':
+      case 'panel':
         togglePanel();
         break;
-      case ',':
-        void playback.step(-1, clip ?? undefined);
+      case 'onTop':
+        if (desktop) void setKeepOnTop(!ui.onTop);
         break;
-      case '.':
-        void playback.step(1, clip ?? undefined);
-        break;
-      case 'ArrowLeft':
-      case 'ArrowRight': {
-        const dir = key === 'ArrowLeft' ? -1 : 1;
-        // One frame while paused (the active clip's own state when unlinked); Shift always makes the full jump.
-        const moving = clip ? !!playback.running[clip] : playback.anyRunning;
-        if (!moving && !e.shiftKey) void playback.step(dir, clip ?? undefined);
-        else playback.skip(dir * step, clip ?? undefined);
-        break;
-      }
-      case 'a':
-        if (!desktop) return;
-        void setKeepOnTop(!ui.onTop);
-        break;
-      case 'Escape':
+      case 'escape':
         if (isFullscreen()) void toggleFullscreen();
         else if (s.isTheaterMode) session.setTheater(false);
         else if (session.selectedId) session.select(null);
-        else if (panelOpen) panelOpen = false;
-        else return;
+        else panelOpen = false;
         break;
-      default:
-        return;
     }
-    e.preventDefault();
   }
 
   // A focused button would otherwise also "click" on the Space key's release.

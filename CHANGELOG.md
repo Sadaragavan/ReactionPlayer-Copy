@@ -5,6 +5,12 @@ and the version matches `package.json`.
 
 ## [Unreleased]
 
+### Changed: source switching, VLC-style keys, clearer controls
+
+- Previous, a source list and Next sit in the transport. Going back undoes the cut "play now" made.
+- Keys follow VLC: `P` previous source, `S` stop, `E` next frame, `[` `]` `=` speed, Shift/Alt/Ctrl with arrows to jump. The Sources and layers panel moves to Ctrl+L, layer order to PageUp/PageDown.
+- Main buttons show words on wide windows.
+
 ### Changed: nothing pops up over the video
 
 - While the player is open, no message pops up: toasts are dropped (errors still go to the console) and the "Next source ready" and "play another source?" bars are gone. What they said now shows in place:

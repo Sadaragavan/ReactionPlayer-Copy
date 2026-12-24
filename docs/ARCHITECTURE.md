@@ -68,7 +68,7 @@ layers with `use:layerGesture`. Snap guides are drawn as one-pixel yellow lines.
 drawn at zero opacity rather than removed, so its video keeps presenting frames and stays in sync.
 
 Stacking changes go through `session.reorderLayer(id, op)` (`front`, `forward`, `backward`, `back`) and `session.setStackOrder`
-(drag and drop); both re-number the stack 0…n-1. The menu, the `[` `]` shortcuts and the Layers panel all call them.
+(drag and drop); both re-number the stack 0…n-1. The menu, the PageUp/PageDown shortcuts and the Layers panel all call them.
 
 ### Sync engine (`engine/playback.svelte.ts`, `timeline.ts`, `track.ts`)
 
@@ -254,7 +254,7 @@ into the stylesheet and makes a fresh build differ from the one that was tested.
   content in `PageShell`. Add a `Dock` item if it needs one, and a button in `TitleMenu.svelte` if it should be reachable from Home.
 - **A setting.** Add the field to `PlaybackPrefs` or `AppSettings`, a default in `DEFAULT_SETTINGS`, and a `SettingRow` in the
   matching tab. Old saved settings are merged over the defaults, so no migration is needed.
-- **A shortcut.** Add it to the `switch` in `Session.svelte` and to `SHORTCUTS` in `constants.ts` so the dialog lists it.
+- **A shortcut.** Add it to `engine/keymap.ts`, handle the command in `Session.svelte`, and add it and to `SHORTCUTS` in `constants.ts` so the dialog lists it.
 - **A system call.** Add the method to `ElectronAPI` in `src/shared/api.ts`, implement it in `electron/preload.ts` (one `invoke`), handle it in
   `electron/main.ts` with `handle()` (sender check, argument validation), and give the caller a fallback for the browser.
 

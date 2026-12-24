@@ -94,21 +94,29 @@ any distribution: `chmod +x reaction-player-*.AppImage && ./reaction-player-*.Ap
 
 | Key | Action |
 | --- | --- |
-| `Space` | Play or pause everything (unlinked: the active clip, the last one you clicked) |
-| `L` | Link or unlink the timelines |
-| `N` | Play the next source now, in place of the current one (or start it if it is waiting) |
-| `A` | Keep the window on top, like picture-in-picture |
+| `Space` | Play or pause |
+| `S` | Stop: pause and go to the start |
+| `N` | Next source, or start the waiting one |
+| `P` | Previous source |
+| `←` `→` | Jump (Preferences step) s |
+| `Shift` `←` `→` | Jump 3 s |
+| `Alt` `←` `→` | Jump 10 s |
+| `Ctrl` `←` `→` | Jump 1 min |
+| `E` | Next frame (also .) |
+| `,` | Previous frame |
+| `↑` `↓` | Volume |
+| `M` | Mute |
+| `]` | Faster (also +) |
+| `[` | Slower (also -) |
+| `=` | Normal speed |
+| `F` | Fullscreen |
 | `T` | Theater mode |
-| `F` | Fullscreen (the native window); it also hides the controls, like `T` |
-| `←` `→` | Seek by the Preferences step (5 s by default); one frame while paused |
-| `Shift` + `←` `→` | Always the full step, even while paused |
-| `,` `.` | One frame back or forward |
-| `M` | Mute the master audio |
-| `P` | Layers panel |
-| `]` / `[` | Bring the selected layer forward / send it backward |
-| `Shift` + `]` / `Shift` + `[` | Bring the selected layer to the front / send it to the back |
-| `Esc` | Leave theater mode, then deselect, then close the panel |
-| `?` | Show the shortcuts (works on every screen) |
+| `L` | Link or unlink the timelines |
+| `A` | Keep the window on top |
+| `Ctrl` `L` | Sources and layers panel |
+| `PgUp` `PgDn` | Move the selected layer forward or back (Shift: all the way) |
+| `Esc` | Close a menu or panel, leave theater mode |
+| `?` | Show these shortcuts |
 
 While the timelines are unlinked, `Space`, `←` `→`, `,` `.` and `M` act on the **active clip**, the layer you last clicked or selected (shown with a dotted outline), instead of every clip.
 

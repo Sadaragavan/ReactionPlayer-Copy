@@ -14,7 +14,7 @@ The root font size is 14 px, so Tailwind spacing utilities scale by 0.875; expli
 - [x] Sync engine, including videos of unequal length
 - [x] Desktop app: Electron main and preload, `local-media://` streaming, file persistence, native dialogs, clipboard and fullscreen
 - [x] Everything unlocked: tiers, billing, cloud sync, profile and plan badges removed
-- [x] Free layer ordering: `zIndex`, Layers panel, context menu, `[` `]` shortcuts, per-layer hide and lock, migration of old saves
+- [x] Free layer ordering: `zIndex`, Layers panel, context menu, PageUp/PageDown shortcuts, per-layer hide and lock, migration of old saves
 - [x] Packaging (pacman, AppImage, tar.gz, NSIS, portable, dmg, zip) and the GitHub Actions workflow
 - [x] Unit tests (`npm test`)
 - [x] Source playlists, the active clip for unlinked shortcuts, the Home hover glow
@@ -28,7 +28,7 @@ The root font size is 14 px, so Tailwind spacing utilities scale by 0.875; expli
   is each layer's `zIndex` (new layouts put the source on top).
 - Archivo only. Page titles use `.title-wide` (width 125, weight 800). Numbers use `.num` (tabular). Sentence case, no all
   caps, no eyebrows.
-- Icon-only HUD buttons use `IconButton` (its label is both the tooltip and the aria-label). Tooltips: `use:tip={{text,kbd,side}}`.
+- HUD buttons use `IconButton` (optional `text` shows a word on wide windows; its label is both the tooltip and the aria-label). Tooltips: `use:tip={{text,kbd,side}}`.
 - No shadows except floating surfaces (`.float` menus and dialogs, and toasts).
 
 ### The one exception: Home's title screen
@@ -93,7 +93,7 @@ used). It is the only place that breaks the rules above, and it is kept to `comp
   has footage.
 - **Lane heights** come from one number. `LANE_H` in `components/session/metrics.ts` is exposed as `--lane` on the transport, and
   the master lane, the per-video lanes and the stage inset all read it, so the dock and the canvas cannot drift apart.
-- **The shortcut list** is `SHORTCUTS` in `constants.ts` and must match the `switch` in `pages/Session.svelte`.
+- **The shortcut list** is `SHORTCUTS` in `constants.ts` and must match `engine/keymap.ts`.
 - **Local files** are stored by absolute path on desktop and played through `local-media://`. A relink prompt appears only on layers whose file is gone (or, in a browser, on every local layer after a reload).
 - **Stacking** is `zIndex`; the Stage hit-tests from the top, skipping hidden and locked layers. Old saves are migrated on load.
 - **Tailwind only scans `src/` and `index.html`** (`source(none)` and two `@source` lines at the top of `src/app.css`). Do not remove

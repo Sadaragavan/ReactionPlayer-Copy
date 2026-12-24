@@ -104,22 +104,28 @@ export const DB_VERSION = 1;
 /* ── Keyboard help ────────────────────────────────────────── */
 
 export const SHORTCUTS: { keys: string[]; label: string }[] = [
-  { keys: ['Space'], label: 'Play or pause everything' },
-  { keys: ['L'], label: 'Link or unlink the timelines' },
-  { keys: ['N'], label: 'Start the next source (it waits on its first frame)' },
-  { keys: ['T'], label: 'Theater mode' },
-  { keys: ['A'], label: 'Keep the window on top' },
+  // `{step}` is replaced with the Preferences → Arrow-key seek value.
+  { keys: ['Space'], label: 'Play or pause' },
+  { keys: ['S'], label: 'Stop: pause and go to the start' },
+  { keys: ['N'], label: 'Next source, or start the waiting one' },
+  { keys: ['P'], label: 'Previous source' },
+  { keys: ['←', '→'], label: 'Jump {step} s' },
+  { keys: ['Shift', '←', '→'], label: 'Jump 3 s' },
+  { keys: ['Alt', '←', '→'], label: 'Jump 10 s' },
+  { keys: ['Ctrl', '←', '→'], label: 'Jump 1 min' },
+  { keys: ['E'], label: 'Next frame (also .)' },
+  { keys: [','], label: 'Previous frame' },
+  { keys: ['↑', '↓'], label: 'Volume' },
+  { keys: ['M'], label: 'Mute' },
+  { keys: [']'], label: 'Faster (also +)' },
+  { keys: ['['], label: 'Slower (also -)' },
+  { keys: ['='], label: 'Normal speed' },
   { keys: ['F'], label: 'Fullscreen' },
-  // `{step}` is replaced with the Preferences → Arrow-key seek value when the list is shown.
-  { keys: ['←', '→'], label: 'Seek {step} s, or one frame when paused' },
-  { keys: ['Shift', '←', '→'], label: 'Always seek {step} s' },
-  { keys: [',', '.'], label: 'Step one frame back or forward' },
-  { keys: ['M'], label: 'Mute the master audio' },
-  { keys: ['P'], label: 'Layers panel' },
-  { keys: [']'], label: 'Bring the selected layer forward' },
-  { keys: ['['], label: 'Send the selected layer backward' },
-  { keys: ['Shift', ']'], label: 'Bring the selected layer to the front' },
-  { keys: ['Shift', '['], label: 'Send the selected layer to the back' },
+  { keys: ['T'], label: 'Theater mode' },
+  { keys: ['L'], label: 'Link or unlink the timelines' },
+  { keys: ['A'], label: 'Keep the window on top' },
+  { keys: ['Ctrl', 'L'], label: 'Sources and layers panel' },
+  { keys: ['PgUp', 'PgDn'], label: 'Move the selected layer forward or back (Shift: all the way)' },
   { keys: ['Esc'], label: 'Close a menu or panel, leave theater mode' },
   { keys: ['?'], label: 'Show these shortcuts' }
 ];

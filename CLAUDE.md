@@ -41,7 +41,7 @@ CI (`.github/workflows/build-desktop.yml`) repeats the checks and builds install
   still have a browser fallback via `$lib/platform`. IPC handlers check the sender (`trusted` in `electron/main.ts`).
 - `local-media://` serves only video and picture extensions (`src/shared/mediaUrl.ts`). Keep it that way.
 - Remote or `local-media://` videos need `crossorigin="anonymous"` or the canvas is tainted and Copy frame fails.
-- `SHORTCUTS` in `src/lib/constants.ts` must match the `switch` in `src/lib/pages/Session.svelte`.
+- `SHORTCUTS` in `src/lib/constants.ts` must match the key map in `src/lib/engine/keymap.ts` (VLC's hotkeys where the player has the same action).
 - `src/app.css` starts with `@import 'tailwindcss' source(none);` and two `@source` lines. Keep them: with automatic
   detection, the docs and old builds leak class names into the stylesheet.
 - Local videos are stored by absolute path (`SessionVideo.filePath`) on desktop. In a browser only their names are kept.

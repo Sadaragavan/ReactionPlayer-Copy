@@ -132,6 +132,8 @@ export interface SubtitleSetting {
 
 /** One episode in a source playlist. */
 export interface SourceItem {
+  /** The break it had before "play now" overrode it, so going back can restore it. */
+  cutGapMs?: number | null;
   /** Names this item's media. The first item shares the layer's id. */
   id: ID;
   title: string;

@@ -13,7 +13,7 @@ import { usesDemoClips, warmDemoClips } from '../engine/demo';
 import { parseConfig } from '../engine/importConfig';
 import { buildLayout, slotsToCoordinates } from '../engine/layouts';
 import { type FsFileHandle, type PickedFile, aliasMedia, fileFor, forget, mediaItems, registerFile, restoreSessionMedia } from '../engine/media';
-import { anchorItem, gapForStart, mirrorCurrentItem, sourceSpans, type Span } from '../engine/playlist';
+import { anchorItem, gapForStart, mirrorCurrentItem, sourceSpans, type Span, undoCuts } from '../engine/playlist';
 import { migrateSession } from '../engine/migrate';
 import { type NewSessionInput, buildSession, cloneSession, exportConfig } from '../engine/sessionFactory';
 import { offsetsFromLocals, rebaseOffsets } from '../engine/timeline';
@@ -353,6 +353,7 @@ class SessionStore {
     const v = this.sourceVideo;
     const item = v?.sources?.find((x) => x.id === itemId);
     if (!v || !item) return;
+    delete item.cutGapMs;
     item.gapMs = gapMs === null ? null : Math.max(0, Math.round(gapMs));
     this.#mirror(v);
     this.schedule();
@@ -423,7 +424,22 @@ class SessionStore {
     if (v.waiting || start === null || start === undefined) items[cur].skipped = true;
     else if (items[cur].duration <= 0 || clock - start < items[cur].duration) items[cur].endsAt = Math.max(0.05, clock - start);
     for (let j = cur + 1; j < index; j++) items[j].skipped = true;
+    if (items[index].cutGapMs === undefined) items[index].cutGapMs = items[index].gapMs;
     Object.assign(items[index], { skipped: false, endsAt: undefined, gapMs: 0 });
+    v.sourceIndex = index;
+    v.currentTime = 0;
+    this.#mirror(v);
+    this.schedule();
+    return true;
+  }
+
+  /** Goes back to an earlier episode, undoing any cuts and skips made from it onwards. */
+  restoreSources(index: number): boolean {
+    const v = this.sourceVideo;
+    const items = v?.sources;
+    const cur = v?.sourceIndex ?? 0;
+    if (!v || !items || index < 0 || index >= cur) return false;
+    undoCuts(items, index, cur);
     v.sourceIndex = index;
     v.currentTime = 0;
     this.#mirror(v);

@@ -93,6 +93,8 @@ class PlaybackEngine {
   /* ── lifecycle ── */
 
   /** Call once when a session is shown, before its <video> elements mount. */
+  /** Bumped by anything that should cancel a pending delayed play. */
+  #ticket = 0;
   bind(): void {
     const s = session.current;
     if (!s) return;
@@ -134,6 +136,7 @@ class PlaybackEngine {
 
   /** Pauses everything and stores the position. Call when leaving the session page. */
   release(): void {
+    this.#ticket++;
     this.pause();
     cancelAnimationFrame(this.#raf);
     this.#raf = 0;
@@ -160,6 +163,7 @@ class PlaybackEngine {
   }
 
   pause(): void {
+    this.#ticket++;
     if (!session.current) return;
     this.playing = false;
     for (const t of this.#tracks.values()) if (!t.el.paused) t.el.pause();
@@ -213,6 +217,7 @@ class PlaybackEngine {
 
   /** Unlinked: play or pause a single video. */
   toggleVideo(id: ID): void {
+    this.#ticket++;
     const el = this.element(id);
     if (!el) return;
     if (el.paused) void el.play().catch(noop);
@@ -240,20 +245,54 @@ class PlaybackEngine {
     this.#scheduleThumb();
   }
 
-  /**
-   * ← / → : jump by seconds while playing, by a frame while paused. Unlinked, `id` limits it to one clip
-   * (the active one); without it every clip moves.
-   */
+  /** Jump by seconds, playing or paused. Unlinked, `id` limits it to one clip. */
   skip(seconds: number, id?: ID): void {
     const s = session.current;
     if (!s) return;
-    if (!s.isLinked && id) {
-      if (!this.running[id]) return void this.step(Math.sign(seconds), id);
-      return this.seekVideo(id, (this.element(id)?.currentTime ?? 0) + seconds);
-    }
-    if (!this.anyRunning) return void this.step(Math.sign(seconds));
     if (s.isLinked) return this.seek(this.clock + seconds);
-    for (const v of s.videos) this.seekVideo(v.id, (this.element(v.id)?.currentTime ?? 0) + seconds);
+    for (const v of id ? [{ id }] : s.videos) this.seekVideo(v.id, (this.element(v.id)?.currentTime ?? 0) + seconds);
+  }
+
+  /** Pause and go back to the start. */
+  stop(id?: ID): void {
+    if (id && !session.current?.isLinked) {
+      this.element(id)?.pause();
+      return this.seekVideo(id, 0);
+    }
+    this.pause();
+    if (session.current?.isLinked) return this.seek(this.range.start);
+    for (const v of session.current?.videos ?? []) this.seekVideo(v.id, 0);
+  }
+
+  /** Back one episode; on the first, back to its start. */
+  previousSource(): void {
+    const v = session.sourceVideo;
+    if (!v?.sources) return;
+    const i = v.sourceIndex ?? 0;
+    if (i > 0) return this.openSource(i - 1);
+    if (!session.current?.isLinked) return this.seekVideo(v.id, 0);
+    this.seek(session.spansOf(v)[0]?.start ?? this.range.start);
+  }
+
+  /** Shows any episode, keeping the play or pause state. */
+  openSource(index: number): void {
+    const v = session.sourceVideo;
+    const s = session.current;
+    if (!v?.sources || !s || index < 0 || index >= v.sources.length) return;
+    const cur = v.sourceIndex ?? 0;
+    if (index === cur) return;
+    const was = s.isLinked ? this.playing : !!this.running[v.id];
+    this.#ticket++;
+    if (index < cur) session.restoreSources(index);
+    const start = session.spansOf(v)[index]?.start;
+    if (s.isLinked && start !== null && start !== undefined) return this.seek(start);
+    if (s.isLinked) {
+      if (session.playSourceNow(index, this.clock)) this.refresh();
+      return;
+    }
+    session.activateSource(index);
+    this.running[v.id] = false;
+    if (was) void this.#playWhenLoaded(v.id);
   }
 
   /** Single-frame step. Linked: the shared clock; unlinked: `id`, or every video. */
@@ -547,6 +586,7 @@ class PlaybackEngine {
 
   /** Waits for the new episode's picture to load, then plays it. */
   async #playWhenLoaded(id: ID): Promise<void> {
+    const ticket = ++this.#ticket;
     await tick();
     const el = this.#tracks.get(id)?.el;
     if (!el) return;
@@ -561,7 +601,8 @@ class PlaybackEngine {
         el.addEventListener('loadeddata', done);
       });
     }
-    void el.play().catch(() => undefined);
+    // A pause or another switch while loading cancels this play.
+    if (ticket === this.#ticket) void el.play().catch(() => undefined);
   }
 
   /** Starts the waiting episode now, at the current point of the timeline. Unlinked there is no timeline: it simply plays. */

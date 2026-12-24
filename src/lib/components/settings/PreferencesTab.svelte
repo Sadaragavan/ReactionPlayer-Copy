@@ -149,12 +149,12 @@
     <Switch label="Loop" checked={p.loop} onchange={(v) => settings.patchPlayback({ loop: v })} />
   </SettingRow>
 
-  <SettingRow title="Arrow-key seek" hint="Left and Right jump this far. While paused they step a single frame.">
+  <SettingRow title="Arrow-key seek" hint="Left and Right jump this far. With Shift, Alt or Ctrl they jump 3 s, 10 s or 1 min.">
     <Segmented label="Arrow-key seek distance" options={SEEK} value={p.seekStepSec} onchange={(v) => settings.patchPlayback({ seekStepSec: v })} />
   </SettingRow>
 
-  <SettingRow title="Ask about another source" hint="Asks whether to add another source when the reaction runs this many minutes past the source. 0 turns it off.">
-    <NumberField class="w-24" caption="min" label="Minutes past the source before asking" value={p.sourcePromptMinutes} min={0} max={600} step={1} digits={0} onchange={(v) => settings.patchPlayback({ sourcePromptMinutes: Math.round(v) })} />
+  <SettingRow title="Ask about another source" hint="The Sources panel says so when the reaction runs this many minutes past the source. 0 turns it off.">
+    <NumberField class="w-24" caption="min" label="Minutes past the source before the notice" value={p.sourcePromptMinutes} min={0} max={600} step={1} digits={0} onchange={(v) => settings.patchPlayback({ sourcePromptMinutes: Math.round(v) })} />
   </SettingRow>
 </Section>
 
@@ -177,7 +177,7 @@
     </SettingRow>
   {/if}
 
-  <SettingRow title="Keyboard shortcuts" hint="Space, L, T, F, N, [ and ], the arrows and more. Press ? anywhere to see them.">
+  <SettingRow title="Keyboard shortcuts" hint="They follow VLC where the player has the same action. Press ? anywhere to see them.">
     <Button variant="secondary" icon={Keyboard} onclick={() => (ui.shortcutsOpen = true)}>Show shortcuts</Button>
   </SettingRow>
 </Section>

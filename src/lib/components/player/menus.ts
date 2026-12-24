@@ -72,10 +72,10 @@ function audioTracks(id: ID): TrackList | null {
 }
 
 const Z_ENTRIES: { op: ZOp; icon: IconComponent; hint: string }[] = [
-  { op: 'front', icon: ArrowUpToLine, hint: 'Shift ]' },
-  { op: 'forward', icon: ChevronUp, hint: ']' },
-  { op: 'backward', icon: ChevronDown, hint: '[' },
-  { op: 'back', icon: ArrowDownToLine, hint: 'Shift [' }
+  { op: 'front', icon: ArrowUpToLine, hint: 'Shift PgUp' },
+  { op: 'forward', icon: ChevronUp, hint: 'PgUp' },
+  { op: 'backward', icon: ChevronDown, hint: 'PgDn' },
+  { op: 'back', icon: ArrowDownToLine, hint: 'Shift PgDn' }
 ];
 
 /** The right-click menu of one video layer. */

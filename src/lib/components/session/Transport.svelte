@@ -49,13 +49,14 @@
   onpointerleave={() => onhover(false)}
 >
   <div class="flex h-full">
-    <div class="w-11 shrink-0 border-r border-line">
+    <div class="w-11 shrink-0 border-r border-line lg:w-28">
       <div class="grid h-[var(--lane)] place-items-center">
         <IconButton
           size="sm"
           icon={linked ? Link : Unlink}
           label={linked ? 'Unlink timelines' : 'Link timelines'}
           kbd="L"
+          text={linked ? 'Linked' : 'Unlinked'}
           side="right"
           active={linked}
           onclick={() => playback.setLinked(!linked)}

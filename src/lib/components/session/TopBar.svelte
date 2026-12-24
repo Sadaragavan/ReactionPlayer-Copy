@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * The top HUD bar, glued to the window edge with no gap. Icons only: the one
-   * piece of text is the session's name, which turns into a field on double-click.
+   * The top HUD bar, glued to the window edge with no gap. Buttons carry words on wide
+   * windows; the session's name turns into a field on double-click.
    * It fades with the rest of the HUD (see hud.svelte.ts) and, in theater mode,
    * floats over the picture instead of pushing it down.
    */
@@ -96,7 +96,7 @@
   onpointerenter={() => onhover(true)}
   onpointerleave={() => onhover(false)}
 >
-  <IconButton icon={House} label="Home" side="bottom" onclick={onhome} />
+  <IconButton icon={House} text="Home" label="Home" side="bottom" onclick={onhome} />
   <span class="mx-1 h-5 w-px bg-line"></span>
 
   {#if editing}
@@ -128,36 +128,36 @@
     icon={locked ? Lock : LockOpen}
     label={locked ? 'Viewports locked: click to unlock' : 'Lock viewports'}
     side="bottom"
-    active={locked}
+    text={locked ? 'Locked' : 'Unlocked'} active={locked}
     onclick={() => session.toggleLocked()}
   />
-  <IconButton icon={PanelRight} label="Layers" side="bottom" active={panelOpen} onclick={ontogglepanel} />
+  <IconButton icon={PanelRight} text="Layers" label="Layers" side="bottom" active={panelOpen} onclick={ontogglepanel} />
   <span class="mx-1 h-5 w-px bg-line"></span>
   <IconButton
     icon={saved === 'ok' ? Check : saved === 'failed' ? TriangleAlert : Save}
     label={saved === 'failed' ? 'Couldn’t save' : saved === 'ok' ? 'Saved' : 'Save'}
     side="bottom"
     active={saved === 'ok'}
-    onclick={openSaveMenu}
+    text="Save" onclick={openSaveMenu}
   />
   {#if desktop}
-    <IconButton icon={ui.onTop ? PinOff : Pin} label={ui.onTop ? 'Stop keeping the window on top' : (ui.onTopNote ?? 'Keep the window on top')} kbd="A" side="bottom" active={ui.onTop} onclick={() => void setKeepOnTop(!ui.onTop)} />
+    <IconButton icon={ui.onTop ? PinOff : Pin} text="On top" label={ui.onTop ? 'Stop keeping the window on top' : (ui.onTopNote ?? 'Keep the window on top')} kbd="A" side="bottom" active={ui.onTop} onclick={() => void setKeepOnTop(!ui.onTop)} />
   {/if}
-  <IconButton icon={Keyboard} label="Keyboard shortcuts" kbd="?" side="bottom" onclick={() => (ui.shortcutsOpen = true)} />
+  <IconButton icon={Keyboard} text="Shortcuts" label="Keyboard shortcuts" kbd="?" side="bottom" onclick={() => (ui.shortcutsOpen = true)} />
   <IconButton
     icon={RectangleHorizontal}
     label={s?.isTheaterMode ? 'Leave theater mode' : 'Theater mode'}
     kbd="T"
     side="bottom"
     active={!!s?.isTheaterMode}
-    onclick={() => s && session.setTheater(!s.isTheaterMode)}
+    text="Theater" onclick={() => s && session.setTheater(!s.isTheaterMode)}
   />
   <IconButton
     icon={fullscreen ? Minimize : Maximize}
     label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
     kbd="F"
     side="bottom"
-    onclick={() => void toggleFullscreen()}
+    text="Fullscreen" onclick={() => void toggleFullscreen()}
   />
 </div>
 

@@ -6,7 +6,7 @@
    * video's footage sits on that shared timeline — the memory of the lanes it
    * replaced, and the proof of every offset at a glance.
    */
-  import { ChevronLeft, ChevronRight, Pause, Play, SkipForward, Volume2, VolumeX } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX } from '@lucide/svelte';
   import IconButton from '$lib/components/ui/IconButton.svelte';
   import Slider from '$lib/components/ui/Slider.svelte';
   import { PLAYBACK_RATES } from '$lib/constants';
@@ -15,6 +15,7 @@
   import { settings } from '$lib/stores/settings.svelte';
   import { ui } from '$lib/stores/ui.svelte';
   import { formatTime } from '$lib/utils/format';
+  import SourceSwitch from './SourceSwitch.svelte';
   import Scrubber from '../player/Scrubber.svelte';
   import { videoMenu } from '../player/menus';
 
@@ -93,12 +94,11 @@
     {formatTime(elapsed, true)}<span class="text-fg-3 max-md:hidden"> / {formatTime(span)}</span>
   </span>
 
-  <div class="flex shrink-0 max-md:hidden">
+  <SourceSwitch />
+
+  <div class="flex shrink-0 max-lg:hidden">
     <IconButton size="sm" icon={ChevronLeft} label="Back one frame" kbd="," onclick={() => void playback.step(-1)} />
     <IconButton size="sm" icon={ChevronRight} label="Forward one frame" kbd="." onclick={() => void playback.step(1)} />
-    {#if session.hasNextSource}
-      <IconButton size="sm" icon={SkipForward} label={session.sourceVideo?.waiting ? 'Start the next source' : 'Play the next source now'} kbd="N" active={!!session.sourceVideo?.waiting} onclick={() => playback.nextSource()} />
-    {/if}
   </div>
 
   <button

@@ -8,7 +8,7 @@
  */
 import type { SessionVideo, SourceItem } from '../types';
 
-export type PlaylistItem = Pick<SourceItem, 'duration' | 'gapMs'> & Partial<Pick<SourceItem, 'endsAt' | 'skipped'>>;
+export type PlaylistItem = Pick<SourceItem, 'duration' | 'gapMs'> & Partial<Pick<SourceItem, 'endsAt' | 'skipped' | 'cutGapMs'>>;
 
 /** How long an episode takes on the timeline: its length, cut short if the next one was played early, or nothing if it was skipped. */
 export function effectiveDuration(item: PlaylistItem): number {
@@ -126,4 +126,17 @@ export function mirrorCurrentItem(v: SessionVideo): void {
   v.subtitle = it.subtitle;
   v.offsetMs = place.offsetMs;
   v.waiting = place.waiting;
+}
+
+/** Undoes the cuts and skips made from episode `from` up to `to`, restoring the breaks "play now" overrode. */
+export function undoCuts(items: PlaylistItem[], from: number, to: number): void {
+  for (let j = from; j <= to; j++) {
+    const item = items[j];
+    item.skipped = false;
+    item.endsAt = undefined;
+    if (j > from && item.cutGapMs !== undefined) {
+      item.gapMs = item.cutGapMs;
+      delete item.cutGapMs;
+    }
+  }
 }

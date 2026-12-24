@@ -34,16 +34,6 @@
     session.moveSource(ids[from], moveInTopFirst(ids, ids[from], to).indexOf(ids[from]));
   }
 
-  /** Shows an episode. Linked, that means jumping the timeline to where it starts. */
-  function show(i: number) {
-    const s = session.current;
-    if (!s) return;
-    if (!s.isLinked) return session.activateSource(i);
-    const start = spans[i]?.start;
-    if (start === null || start === undefined) return ui.toast('That episode hasn’t started yet. Start it when the reaction gets there.', 'info');
-    playback.seek(start);
-  }
-
   function status(i: number): string {
     const sp = spans[i];
     if (i === current && v?.waiting) return 'Waiting for you to start it';
@@ -85,7 +75,7 @@
         >
           <div class="flex items-center gap-1 py-1.5">
             <GripVertical size={14} class="shrink-0 cursor-grab text-fg-3" aria-hidden="true" />
-            <button class="min-w-0 flex-1 text-left" onclick={() => show(i)} aria-current={i === current ? 'true' : undefined}>
+            <button class="min-w-0 flex-1 text-left" onclick={() => playback.openSource(i)} aria-current={i === current ? 'true' : undefined}>
               <span class="flex items-baseline gap-1.5">
                 <span class="num text-[11.5px] {i === current ? 'text-accent' : 'text-fg-3'}">{i + 1}</span>
                 <span class="truncate text-[13px] {i === current ? 'text-fg' : 'text-fg-2'}">{it.title}</span>

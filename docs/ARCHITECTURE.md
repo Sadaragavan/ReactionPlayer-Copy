@@ -140,7 +140,11 @@ browser keeps blob URLs and file handles. Demo clips use `demo:` URLs, which sur
   in the system browser, and permission requests are denied.
 - IPC handlers check the sender (`trusted`) and validate arguments.
 - CORS headers on media and image responses are relaxed so canvases can read remote pictures and video.
-- Linux uses native Wayland where available, VA-API decoding, GPU rasterization and zero-copy.
+- The Chromium switches are chosen in `electron/flags.ts` and tested. Linux uses native Wayland where available and
+  VA-API decoding (`AcceleratedVideoDecodeLinuxGL`); `RP_SOFTWARE_DECODE=1` turns that off. Chromium ignores a feature
+  name it does not know, so check a renamed one against the installed Electron.
+- A video Chromium cannot decode (HEVC without a hardware decoder) still plays its sound: no error, `videoWidth` 0.
+  `lacksPicture` (`engine/track.ts`) catches it and the layer shows the failure message.
 - Keep on top reports what the system actually did, since a Wayland compositor may ignore it.
 - `preload.ts` is built as CommonJS because a sandboxed preload cannot be an ES module.
 

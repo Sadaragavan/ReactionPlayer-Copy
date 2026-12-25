@@ -38,6 +38,8 @@ Change `version` in `package.json` only when cutting a release, and move the `[U
 
 **Media**
 
+- Chromium ignores a feature name it does not know. Before editing `electron/flags.ts`, check the name in the installed
+  Electron: `strings node_modules/electron/dist/electron | grep kAcceleratedVideoDecodeLinuxGL` (names carry a `k`).
 - Desktop stores a local video's absolute path (`SessionVideo.filePath`). A browser keeps only the name.
 - Chromium cannot decode some audio tracks. Never assume `video.audioTracks` lists all of them; use
   `playback.refreshAudio`.

@@ -34,6 +34,9 @@ Home looks like a game title screen. The exception stays inside `components/home
 
 ## What has been tested
 
+**2026-12-24, HEVC with no picture** (Linux, Electron under Xvfb, no VA-API): an HEVC source played its sound with a
+black layer and no message; now the layer explains it. H.264 (8 and 10-bit), VP9 and AV1 sources show no message.
+
 **2026-12-24, player controls** (Linux, Electron under Xvfb, driven with Playwright):
 
 - `npm run check` clean, 186 tests passed, `npm run build`.
@@ -47,7 +50,8 @@ clipboard, fullscreen, layer order and locking, restart and missing-file handlin
 
 ## Not tested
 
-- Real hardware on Arch and Wayland: VA-API decoding, clipboard, keep on top, and whether the compositor takes
+- Real hardware on Arch and Wayland: VA-API decoding (whether the corrected flags make HEVC play, and whether any
+  driver then shows black video), clipboard, keep on top, and whether the compositor takes
   `Alt` or `Ctrl` with arrows.
 - Whether converted AC-3 audio is audible and in sync.
 - Windows and macOS builds on real machines.
@@ -61,6 +65,7 @@ clipboard, fullscreen, layer order and locking, restart and missing-file handlin
   transport drops frame steps, speed and volume.
 - "Try the demo" in New session shows no loading state.
 - In the alignment studio, onion skin and wipe act on the source layer even if it is not on top.
-- The Hardware acceleration setting only affects GPU compositing hints. Chromium chooses the decoder.
+- The Hardware acceleration setting only affects GPU compositing hints. Chromium chooses the decoder; on Linux,
+  `RP_SOFTWARE_DECODE=1` is the only way to turn graphics-chip decoding off.
 - `npm audit` (2026-12-24) reports 9 advisories, 1 critical, all in the `electron-builder` packaging tools.
   `npm audit --omit=dev` reports none. Review them before a release.

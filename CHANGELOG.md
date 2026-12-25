@@ -13,8 +13,8 @@ Will ship as 0.2.0.
   to releases.
 - Local videos are remembered by path and streamed with seeking, so sessions reopen after a restart. App data is
   plain files, written atomically.
-- Hardware decoding (VA-API), native Wayland and zero-copy on Linux. Preferences shows whether decoding uses the
-  graphics chip.
+- Hardware decoding (VA-API) and native Wayland on Linux. Preferences shows whether decoding uses the graphics chip
+  and whether HEVC (H.265) will show a picture. `RP_SOFTWARE_DECODE=1` decodes on the processor instead.
 - **Layer ordering** in the Layers panel, the **Arrange** menu and the keyboard. Each layer can be hidden or locked.
   Two presets put the reaction over the source.
 - **Several sources** for one reaction, with a timed or manual break between them, a source list, Previous and Next.
@@ -46,6 +46,10 @@ Will ship as 0.2.0.
 
 ### Fixed
 
+- A video Chromium cannot decode (HEVC without a hardware decoder, say) showed black with its sound playing and no
+  message. The layer now says why.
+- On Linux the switches meant to turn on VA-API decoding used feature names Chromium 156 no longer has, so they did
+  nothing and HEVC files could not play. They now use the current names.
 - Desktop settings were not saved, and closing during startup could empty `settings.json`.
 - Linking or unlinking could restart the second source.
 - Files with several audio tracks showed only one.

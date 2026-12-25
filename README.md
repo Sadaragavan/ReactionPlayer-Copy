@@ -112,10 +112,14 @@ Sessions, presets, settings, thumbnails and the wallpaper are plain files here (
 
 ## Troubleshooting
 
-- **A video will not play.** MP4, MKV, WebM and MOV with H.264, VP8, VP9 or AV1 work. HEVC needs graphics-chip
-  support, plus "HEVC Video Extensions" from the Microsoft Store on Windows. Otherwise, make an H.264 copy.
-- **Playback stutters.** Check **Preferences → Video decoding**. On Linux, install a VA-API driver
-  (`libva-mesa-driver`, `intel-media-driver` or `libva-nvidia-driver`) and check it with `vainfo`.
+- **A video plays its sound but shows no picture.** The layer says why. It is almost always HEVC (H.265), which
+  Chromium decodes only on the graphics chip. Linux needs a VA-API driver (`vainfo`, from `libva-utils`, should list
+  `VAProfileHEVCMain`). Windows needs "HEVC Video Extensions" from the Microsoft Store. Otherwise, make an H.264 copy:
+  `ffmpeg -i in.mkv -c:v libx264 -crf 18 -c:a copy out.mkv`. H.264 (also 10-bit), VP8, VP9 and AV1 play on any computer.
+- **Every video is black but the sound plays, even H.264.** The graphics driver decodes wrongly. Start with
+  `RP_SOFTWARE_DECODE=1` (Linux) to decode on the processor.
+- **Playback stutters.** Check **Preferences → Video decoding**. On Linux, install a VA-API driver (AMD's comes with
+  `mesa`; Intel needs `intel-media-driver`, NVIDIA `libva-nvidia-driver`) and check it with `vainfo`.
 - **Keep on top does nothing on Wayland.** The compositor decides. In Hyprland, use `hyprctl dispatch pin`.
 - **Chromium errors are hidden.** Start with `RP_DEBUG=1` to see them.
 

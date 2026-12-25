@@ -16,6 +16,7 @@ import { pathToFileURL } from 'node:url';
 import type { PickedPath, SaveOutcome, StoredWallpaper } from '../src/shared/api';
 import { MEDIA_SCHEME, VIDEO_EXTENSIONS, isVideoPath, toMediaUrl } from '../src/shared/mediaUrl';
 import { SUBTITLE_EXTENSIONS, isSubtitlePath } from '../src/shared/subtitles';
+import { chromiumSwitches } from './flags';
 import { handleMediaRequest } from './media';
 import { Storage, writeFileAtomic } from './storage';
 import { Proxies } from './proxy';
@@ -23,33 +24,9 @@ import { extractSubtitles, probeTracks } from './tracks';
 
 /* ── 1. Chromium switches ─────────────────────────────────────────────────── */
 
-/**
- * Smooth dual-1080p60 needs the GPU to decode and to present the frames without
- * copying them. On Linux that is VA-API under Wayland (Hyprland / Omarchy) or X11.
- * `enable-features` can only be set once, so every feature goes into one call.
- */
+/** Smooth dual-1080p60 needs the GPU to decode and to present the frames. The switches are chosen in `flags.ts`. */
 function configureChromium(): void {
-  const features: string[] = [];
-  if (process.platform === 'linux') {
-    app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
-    features.push('VaapiVideoDecodeLinuxGL', 'VaapiVideoDecoder', 'WaylandWindowDecorations');
-  } else {
-    // HEVC (H.265) is common in anime and movie rips; Chromium decodes it only through the platform's hardware decoder.
-    features.push('PlatformHEVCDecoderSupport');
-  }
-  if (features.length) app.commandLine.appendSwitch('enable-features', features.join(','));
-  // Without this Chromium leaves `video.audioTracks` undefined, so a file with several audio tracks looks like it has one.
-  app.commandLine.appendSwitch('enable-blink-features', 'AudioVideoTracks');
-  // Chromium prints its internal errors to the terminal (a denied screen capture from the eyedropper, say). They are harmless
-  // noise for a player; set RP_DEBUG=1 to see them again.
-  if (!process.env['RP_DEBUG']) app.commandLine.appendSwitch('log-level', '3');
-  if (process.platform === 'win32') {
-    // The eyedropper reads the screen through Windows Graphics Capture, which some systems refuse; the older capture path always works.
-    app.commandLine.appendSwitch('disable-features', 'AllowWgcScreenCapturer,AllowWgcWindowCapturer,WebRtcAllowWgcDesktopCapturer');
-  }
-  app.commandLine.appendSwitch('ignore-gpu-blocklist');
-  app.commandLine.appendSwitch('enable-gpu-rasterization');
-  app.commandLine.appendSwitch('enable-zero-copy');
+  for (const [name, value] of chromiumSwitches(process.platform, process.env)) app.commandLine.appendSwitch(name, value);
 }
 configureChromium();
 

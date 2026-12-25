@@ -32,6 +32,14 @@ const COMMON_FPS = [23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60, 120];
 /** 29.9702 → 29.97, but a genuine 27.5 stays 27.5. */
 const snapFps = (f: number) => COMMON_FPS.find((c) => Math.abs(c - f) / c < 0.004) ?? Math.round(f * 100) / 100;
 
+/**
+ * Chromium drops a video stream it cannot decode (HEVC without a hardware decoder, say) and plays the sound alone: the
+ * metadata loads, `videoWidth` stays 0 and no error is raised.
+ */
+export function lacksPicture(el: Pick<HTMLVideoElement, 'readyState' | 'videoWidth' | 'duration'>): boolean {
+  return el.readyState >= 1 && Number.isFinite(el.duration) && el.videoWidth === 0;
+}
+
 export class Track {
   fps = FALLBACK_FPS;
   /** True once real frames have been timed (until then `fps` is a guess). */

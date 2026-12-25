@@ -41,8 +41,20 @@
   ];
   let gpu = $state<{ videoDecode: string; rasterization: string; renderer: string } | null>(null);
   const hardwareDecode = $derived(!!gpu && gpu.videoDecode.startsWith('enabled'));
+  /** Whether this computer can decode HEVC (H.265); null until the check finishes. */
+  let hevc = $state<boolean | null>(null);
+  const decodeHint = $derived(
+    (hardwareDecode
+      ? 'The graphics chip decodes video, leaving the processor free for syncing.'
+      : 'The processor is decoding video, so two videos at once can stutter on a laptop. Updating your graphics driver usually turns on hardware decoding.') +
+      (hevc === false ? ' HEVC (H.265) videos play their sound here but show no picture.' : '')
+  );
   onMount(() => {
     void desktop?.gpuStatus().then((g) => (gpu = g)).catch(() => undefined);
+    void navigator.mediaCapabilities
+      ?.decodingInfo({ type: 'file', video: { contentType: 'video/mp4; codecs="hvc1.2.4.L93.B0"', width: 1920, height: 1080, bitrate: 8_000_000, framerate: 24 } })
+      .then((info) => (hevc = info.supported))
+      .catch(() => undefined);
   });
 
   const SEEK = [1, 2, 5, 10, 30].map((s) => ({ value: s, label: `${s} s` }));
@@ -127,9 +139,7 @@
   {#if gpu}
   <SettingRow
       title="Video decoding"
-      hint={hardwareDecode
-        ? 'The graphics chip decodes video, leaving the processor free for syncing.'
-        : 'The processor is decoding video, so two videos at once can stutter on a laptop. Updating your graphics driver usually turns on hardware decoding.'}
+      hint={decodeHint}
     >
       <span class="text-[13px] {hardwareDecode ? 'text-fg-2' : 'text-accent'}">{hardwareDecode ? 'Hardware' : 'Software'}{gpu.renderer ? ` · ${gpu.renderer}` : ''}</span>
     </SettingRow>

@@ -34,7 +34,7 @@ import { mediaTracks } from './mediaTracks.svelte';
 import { sourceIndexAt, sourceRange } from './playlist';
 import { SidecarAudio } from './sidecar';
 import { clampLocal, frameCentre, frameIndexAt, isActive, planCorrection, timelineRange, type TimelineVideo } from './timeline';
-import { type FrameMeta, Track } from './track';
+import { type FrameMeta, Track, lacksPicture } from './track';
 
 const noop = () => {};
 const RATE_MIN = 0.0625;
@@ -495,6 +495,7 @@ class PlaybackEngine {
   #onMeta(t: Track): void {
     const { el, id } = t;
     delete this.failed[id];
+    if (lacksPicture(el)) this.failed[id] = true;
     if (el.videoWidth) this.dims[id] = { w: el.videoWidth, h: el.videoHeight };
     if (Number.isFinite(el.duration)) session.setDuration(id, el.duration);
     void this.refreshAudio(id);

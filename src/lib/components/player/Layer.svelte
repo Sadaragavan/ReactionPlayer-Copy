@@ -11,11 +11,11 @@
   import { FilePlus2, Film, Layers, Lock, TriangleAlert, UserRound, Volume2 } from '@lucide/svelte';
   import { playableUrl } from '$lib/engine/demo';
   import { pickVideoFiles } from '$lib/engine/media';
+  import { desktop } from '$lib/platform';
   import { playback } from '$lib/engine/playback.svelte';
   import { audioProxy } from '$lib/engine/audioProxy.svelte';
   import { mediaTracks, videoCodecName } from '$lib/engine/mediaTracks.svelte';
   import { subtitles } from '$lib/engine/subtitles.svelte';
-  import { desktop } from '$lib/platform';
   import { session } from '$lib/stores/session.svelte';
   import { settings } from '$lib/stores/settings.svelte';
   import type { ID, IconComponent, SessionVideo, VideoRole } from '$lib/types';
@@ -54,6 +54,15 @@
   const needsFile = $derived(video.kind === 'file' && !src);
   const codec = $derived(videoCodecName(mediaTracks.probes[session.mediaIdOf(video)]?.videoCodec));
   const hevc = $derived(codec.startsWith('HEVC'));
+  const advice = $derived(
+    !hevc
+      ? 'MP4 (H.264) and WebM play everywhere.'
+      : desktop?.platform === 'win32'
+        ? 'Install “HEVC Video Extensions” from the Microsoft Store, or use an H.264 copy of the file.'
+        : desktop?.platform === 'linux'
+          ? 'It needs graphics-chip decoding (VA-API). See Preferences → Video, or use an H.264 copy of the file.'
+          : 'Use an H.264 copy of the file.'
+  );
 
   /** Layer box in px, measured by the clip box below. */
   let bw = $state(0);
@@ -134,12 +143,8 @@
         <div class="absolute inset-0 grid place-items-center bg-black p-3 text-center">
           <div class="flex flex-col items-center gap-1.5 text-fg-2">
             <TriangleAlert size={20} strokeWidth={1.6} class="text-danger" />
-            <span class="text-[12.5px]">{hevc ? 'This computer can’t decode HEVC (H.265).' : codec ? `Can’t decode the ${codec} video in this file.` : 'This file can’t be played here.'}</span>
-            <span class="text-[11.5px] text-fg-3">
-              {hevc
-                ? 'On Windows, install “HEVC Video Extensions” from the Microsoft Store, or use an H.264 copy of the file.'
-                : 'MP4 (H.264) and WebM play everywhere.'}
-            </span>
+            <span class="text-[12.5px]">{hevc ? 'This computer can’t decode HEVC (H.265).' : codec ? `Can’t decode the ${codec} video in this file.` : 'This video can’t be shown here.'}</span>
+            <span class="text-[11.5px] text-fg-3">{advice}</span>
           </div>
         </div>
       {/if}

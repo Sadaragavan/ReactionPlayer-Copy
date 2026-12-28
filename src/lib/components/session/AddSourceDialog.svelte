@@ -7,6 +7,7 @@
   import { pickVideoFiles, pickedUrl, releasePickedUrl, type PickedFile } from '$lib/engine/media';
   import { probeVideo } from '$lib/engine/probe';
   import { session } from '$lib/stores/session.svelte';
+  import { settings } from '$lib/stores/settings.svelte';
   import { ui } from '$lib/stores/ui.svelte';
   import { titleFromFileName } from '$lib/utils/file';
   import Button from '../ui/Button.svelte';
@@ -63,7 +64,7 @@
   }
 
   async function choose() {
-    const [p] = await pickVideoFiles(false);
+    const [p] = await pickVideoFiles(false, settings.settings.defaultFolder ?? undefined);
     if (p) await setFile(p);
   }
 

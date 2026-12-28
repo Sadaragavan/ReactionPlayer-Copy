@@ -94,7 +94,7 @@
   });
 
   async function chooseFile() {
-    const [picked] = await pickVideoFiles(false);
+    const [picked] = await pickVideoFiles(false, settings.settings.defaultFolder ?? undefined);
     if (picked) session.relink(session.mediaIdOf(video), picked);
   }
 

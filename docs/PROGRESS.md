@@ -15,8 +15,8 @@ alignment studio, settings, the Electron app and packaging. Version 0.2.0 is not
 - Archivo only. Page titles use `.title-wide`, numbers use `.num`. Sentence case: no all caps, eyebrows or
   "·"-joined strings.
 - HUD buttons use `IconButton`. Its label is the tooltip and `aria-label`; `text` adds a visible word on wide windows.
-  Top-bar names slide out in a fixed strip left of the icon row, so hover and keyboard focus do not move or resize the
-  buttons.
+  Top-right controls sit slightly in from the right edge with wider gaps. Their names slide out beside the active
+  icon on hover or keyboard focus, and only buttons to its left make room.
 - Nothing pops up over the video.
 - Pages beside the dock use `<PageShell>`. Home and the player do not.
 
@@ -36,9 +36,10 @@ Home looks like a game title screen. The exception stays inside `components/home
 
 ## What has been tested
 
-**2026-12-28, player motion** (Electron on Wayland): the top-right button names slide out in the strip left of the
-icon row while all seven buttons keep their positions and 40 px size on hover and keyboard focus. Longer tooltips and
-shortcuts still show, a pointer sweep never wobbles the row, and the label fits at 640 and 960 px wide. The top bar
+**2026-12-28, player motion** (Electron on Wayland): the top-right controls sit 14 px from the right edge with
+8.75 px gaps. Each button slides its own name out beside its icon on hover and keyboard focus while buttons to its
+right keep their positions; Locked/Unlocked updates in place. Longer tooltips and shortcuts still show, a pointer
+sweep across the row updates the name without flip-flopping, and the toolbar fits at 640 and 960 px wide. The top bar
 and transport share entrance and exit timings, and the transport fades finish with the linked layout change. Reduced
 motion removes travel and the HUD's visibility delay.
 

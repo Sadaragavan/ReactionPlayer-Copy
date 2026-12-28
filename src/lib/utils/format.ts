@@ -30,6 +30,12 @@ export function formatOffset(ms: number): string {
   return abs >= 1000 ? `${sign}${(abs / 1000).toFixed(3)} s` : `${sign}${abs} ms`;
 }
 
+/** Signed seconds with two decimals, for the sync read-out: `+128.98s`, `−0.20s`, `+0.00s`. */
+export function formatSignedSeconds(ms: number): string {
+  const rounded = Math.round(ms / 10) * 10;
+  return `${rounded < 0 ? '−' : '+'}${(Math.abs(rounded) / 1000).toFixed(2)}s`;
+}
+
 export function formatBytes(n: number | undefined): string {
   if (!n || n < 0) return '';
   const units = ['B', 'KB', 'MB', 'GB'];

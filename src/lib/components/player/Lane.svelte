@@ -16,8 +16,8 @@
   import { ui } from '$lib/stores/ui.svelte';
   import type { SessionVideo } from '$lib/types';
   import { DRIFT_WARN_MS } from '$lib/constants';
-  import { isDerailed } from '$lib/engine/drift';
-  import { formatOffset, formatTime } from '$lib/utils/format';
+  import { driftSeverity } from '$lib/engine/drift';
+  import { formatSignedSeconds, formatTime } from '$lib/utils/format';
   import Scrubber from './Scrubber.svelte';
   import { videoMenu } from './menus';
 
@@ -29,7 +29,7 @@
   const isMaster = $derived(session.current?.masterId === video.id);
   /** Offset from the master, locked in while both run (it follows the playheads while either is paused), and the drift since. */
   const sync = $derived(playback.sync[video.id]);
-  const derailed = $derived(isDerailed(sync, DRIFT_WARN_MS));
+  const severity = $derived(driftSeverity(sync?.drift, DRIFT_WARN_MS));
 
   /** Scrubbing pauses the video and resumes it afterwards, like any player. */
   let resume = false;
@@ -76,13 +76,16 @@
   <span class="num w-[92px] shrink-0 text-right text-[12.5px] text-fg-2 max-md:w-[72px]">{formatTime(time, true)}</span>
 
   <span
-    class="num flex w-[150px] shrink-0 items-baseline justify-end gap-1.5 text-[12px] max-md:hidden"
-    title={isMaster ? '' : 'Offset from the master, locked in once both videos play. The second number is how far they have drifted from it.'}
+    class="num flex w-[150px] shrink-0 items-baseline justify-end text-[12px] max-md:hidden"
+    title={isMaster ? '' : 'Time difference from the master, locked in once both videos play, then how far they have drifted from it.'}
   >
     {#if !isMaster && sync}
-      <span class="text-fg-3">{formatOffset(sync.base)}</span>
+      <span class="text-accent">{formatSignedSeconds(sync.base)}</span>
       {#if sync.drift !== null}
-        <span class={derailed ? 'font-medium text-accent' : 'text-fg-3'}>{sync.drift === 0 ? '±0' : formatOffset(sync.drift)}</span>
+        <span
+          class="text-fg-3 transition-colors duration-200"
+          style:color={severity > 0 ? `color-mix(in oklab, var(--color-danger) ${Math.round(severity * 100)}%, var(--color-fg-3))` : undefined}
+        >{formatSignedSeconds(sync.drift)}</span>
       {/if}
     {/if}
   </span>

@@ -27,3 +27,10 @@ export function nextDrift(prev: DriftReading | undefined, i: DriftInput): DriftR
 }
 
 export const isDerailed = (r: DriftReading | undefined, limitMs: number): boolean => !!r && r.drift !== null && Math.abs(r.drift) >= limitMs;
+
+/** 0 → in sync, 1 → at or past the limit. Small jitter (under a quarter of the limit) stays untinted. */
+export function driftSeverity(drift: number | null | undefined, limitMs: number): number {
+  if (drift === null || drift === undefined) return 0;
+  const t = (Math.abs(drift) / limitMs - 0.25) / 0.75;
+  return Math.min(1, Math.max(0, t));
+}

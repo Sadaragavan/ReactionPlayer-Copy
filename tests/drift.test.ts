@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isDerailed, nextDrift } from '../src/lib/engine/drift';
+import { driftSeverity, isDerailed, nextDrift } from '../src/lib/engine/drift';
 
 const run = { bothRunning: true, sameRate: true, reset: false };
 
@@ -32,5 +32,16 @@ describe('isDerailed', () => {
     expect(isDerailed({ base: 0, drift: -120 }, 120)).toBe(true);
     expect(isDerailed({ base: 0, drift: null }, 120)).toBe(false);
     expect(isDerailed(undefined, 120)).toBe(false);
+  });
+});
+
+describe('driftSeverity', () => {
+  it('stays 0 for jitter, ramps up, and caps at 1 in both directions', () => {
+    expect(driftSeverity(0, 120)).toBe(0);
+    expect(driftSeverity(30, 120)).toBe(0);
+    expect(driftSeverity(75, 120)).toBeCloseTo(0.5);
+    expect(driftSeverity(-120, 120)).toBe(1);
+    expect(driftSeverity(900, 120)).toBe(1);
+    expect(driftSeverity(null, 120)).toBe(0);
   });
 });

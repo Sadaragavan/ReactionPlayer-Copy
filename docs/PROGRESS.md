@@ -15,7 +15,8 @@ alignment studio, settings, the Electron app and packaging. Version 0.2.0 is not
 - Archivo only. Page titles use `.title-wide`, numbers use `.num`. Sentence case: no all caps, eyebrows or
   "·"-joined strings.
 - HUD buttons use `IconButton`. Its label is the tooltip and `aria-label`; `text` adds a visible word on wide windows.
-  Hover and keyboard focus do not change the button's width.
+  Top-bar names slide out in a fixed strip left of the icon row, so hover and keyboard focus do not move or resize the
+  buttons.
 - Nothing pops up over the video.
 - Pages beside the dock use `<PageShell>`. Home and the player do not.
 
@@ -35,9 +36,11 @@ Home looks like a game title screen. The exception stays inside `components/home
 
 ## What has been tested
 
-**2026-12-28, player motion** (Electron on Wayland): the top-right buttons stay in place on hover and keyboard focus.
-The top bar and transport share entrance and exit timings, and the transport fades finish with the linked layout change.
-Reduced motion removes the HUD's visibility delay.
+**2026-12-28, player motion** (Electron on Wayland): the top-right button names slide out in the strip left of the
+icon row while all seven buttons keep their positions and 40 px size on hover and keyboard focus. Longer tooltips and
+shortcuts still show, a pointer sweep never wobbles the row, and the label fits at 640 and 960 px wide. The top bar
+and transport share entrance and exit timings, and the transport fades finish with the linked layout change. Reduced
+motion removes travel and the HUD's visibility delay.
 
 **2026-12-28, HEVC conversion benchmark** (CachyOS, AMD Radeon 610M): system ffmpeg with VA-API (`CQP`, QP 23) encoded
 a 23m 34s, 1440×1080 HEVC Main 10 episode in 2m 48s (8.40× realtime), making a 278 MiB copy from a 222 MiB original.

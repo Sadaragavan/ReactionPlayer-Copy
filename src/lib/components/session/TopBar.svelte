@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
    * The top HUD bar, glued to the window edge with no gap. Home keeps its word on wide
-   * windows, the buttons on the right use tooltips, and the session's
-   * name turns into a field on double-click.
+   * windows, the active button on the right slides its name out in the label strip left of
+   * the row, and the session's name turns into a field on double-click.
    * It fades with the rest of the HUD (see hud.svelte.ts) and, in theater mode,
    * floats over the picture instead of pushing it down.
    */
@@ -34,6 +34,44 @@
   let fullscreen = $state(false);
   let editing = $state(false);
   let draft = $state('');
+
+  type RevealKey = 'lock' | 'layers' | 'save' | 'onTop' | 'shortcuts' | 'theater' | 'fullscreen';
+  const revealLabels = $derived<Record<RevealKey, string>>({
+    lock: locked ? 'Locked' : 'Unlocked',
+    layers: 'Layers',
+    save: 'Save',
+    onTop: 'On top',
+    shortcuts: 'Shortcuts',
+    theater: 'Theater',
+    fullscreen: 'Fullscreen'
+  });
+  let hoveredReveal = $state<RevealKey | null>(null);
+  let focusedReveal = $state<RevealKey | null>(null);
+  let lastReveal = $state('');
+  const activeReveal = $derived(hoveredReveal ?? focusedReveal);
+  const revealText = $derived(activeReveal ? revealLabels[activeReveal] : lastReveal);
+  $effect(() => {
+    if (activeReveal) lastReveal = revealLabels[activeReveal];
+  });
+
+  function revealKeyOf(target: EventTarget | null): RevealKey | null {
+    if (!(target instanceof Element)) return null;
+    const key = target.closest<HTMLElement>('[data-reveal-key]')?.dataset.revealKey;
+    return key && key in revealLabels ? (key as RevealKey) : null;
+  }
+  function onRevealPointerOver(e: PointerEvent) {
+    if (e.pointerType !== 'touch') hoveredReveal = revealKeyOf(e.target);
+  }
+  function onRevealPointerOut(e: PointerEvent) {
+    if (e.pointerType !== 'touch') hoveredReveal = revealKeyOf(e.relatedTarget);
+  }
+  function onRevealFocusIn(e: FocusEvent) {
+    const target = e.target;
+    focusedReveal = target instanceof HTMLElement && target.matches(':focus-visible') ? revealKeyOf(target) : null;
+  }
+  function onRevealFocusOut() {
+    focusedReveal = null;
+  }
 
   onMount(() => {
     fullscreen = isFullscreen();
@@ -96,6 +134,10 @@
   tabindex="-1"
   onpointerenter={() => onhover(true)}
   onpointerleave={() => onhover(false)}
+  onpointerover={onRevealPointerOver}
+  onpointerout={onRevealPointerOut}
+  onfocusin={onRevealFocusIn}
+  onfocusout={onRevealFocusOut}
 >
   <IconButton icon={House} text="Home" label="Home" side="bottom" onclick={onhome} />
   <span class="mx-1 h-5 w-px bg-line"></span>
@@ -123,35 +165,52 @@
     </button>
   {/if}
 
-  <span class="min-w-0 flex-1"></span>
+  <span class="relative min-w-20 flex-1 self-stretch overflow-hidden">
+    <span class="topbar-reveal" data-show={activeReveal !== null} aria-hidden="true">{revealText}</span>
+  </span>
 
   <div class="flex shrink-0 items-center gap-0.5 [&>button]:size-[40px]">
     <IconButton
       icon={locked ? Lock : LockOpen}
       label={locked ? 'Viewports locked: click to unlock' : 'Lock viewports'}
+      reveal={revealLabels.lock}
+      data-reveal-key="lock"
       side="bottom"
       active={locked}
       onclick={() => session.toggleLocked()}
     />
-    <IconButton icon={PanelRight} label="Layers" kbd="Ctrl L" side="bottom" active={panelOpen} onclick={ontogglepanel} />
+    <IconButton icon={PanelRight} label="Layers" reveal={revealLabels.layers} data-reveal-key="layers" kbd="Ctrl L" side="bottom" active={panelOpen} onclick={ontogglepanel} />
     <span class="mx-1 h-5 w-px bg-line"></span>
     <IconButton
       icon={saved === 'ok' ? Check : saved === 'failed' ? TriangleAlert : Save}
       label={saved === 'failed' ? 'Couldn’t save' : saved === 'ok' ? 'Saved' : 'Save'}
+      reveal={revealLabels.save}
+      data-reveal-key="save"
       side="bottom"
       active={saved === 'ok'}
       onclick={openSaveMenu}
     />
     {#if desktop}
-      <IconButton icon={ui.onTop ? PinOff : Pin} label={ui.onTop ? 'Stop keeping the window on top' : (ui.onTopNote ?? 'Keep the window on top')} kbd="A" side="bottom" active={ui.onTop} onclick={() => void setKeepOnTop(!ui.onTop)} />
+      <IconButton
+        icon={ui.onTop ? PinOff : Pin}
+        label={ui.onTop ? 'Stop keeping the window on top' : (ui.onTopNote ?? 'Keep the window on top')}
+        reveal={revealLabels.onTop}
+        data-reveal-key="onTop"
+        kbd="A"
+        side="bottom"
+        active={ui.onTop}
+        onclick={() => void setKeepOnTop(!ui.onTop)}
+      />
     {/if}
-    <IconButton icon={Keyboard} label="Keyboard shortcuts" kbd="?" side="bottom" onclick={() => (ui.shortcutsOpen = true)} />
+    <IconButton icon={Keyboard} label="Keyboard shortcuts" reveal={revealLabels.shortcuts} data-reveal-key="shortcuts" kbd="?" side="bottom" onclick={() => (ui.shortcutsOpen = true)} />
     <IconButton
       icon={RectangleHorizontal}
       label={s?.isTheaterMode ? 'Leave theater mode' : 'Theater mode'}
       kbd="T"
       side="bottom"
       active={!!s?.isTheaterMode}
+      reveal={revealLabels.theater}
+      data-reveal-key="theater"
       onclick={() => s && session.setTheater(!s.isTheaterMode)}
     />
     <IconButton
@@ -159,7 +218,37 @@
       label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
       kbd="F"
       side="bottom"
+      reveal={revealLabels.fullscreen}
+      data-reveal-key="fullscreen"
       onclick={() => void toggleFullscreen()}
     />
   </div>
 </div>
+
+<style>
+  /* The name emerges from the right edge of the strip, next to the button row, without resizing any button. */
+  .topbar-reveal {
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    padding-right: 0.625rem;
+    color: var(--color-fg);
+    font-size: 12.5px;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(100%);
+    transition:
+      opacity var(--duration-exit) var(--ease-exit),
+      transform var(--duration-exit) var(--ease-exit);
+  }
+  .topbar-reveal[data-show='true'] {
+    opacity: 1;
+    transform: none;
+    transition-timing-function: var(--ease-enter);
+    transition-duration: var(--duration-enter);
+  }
+</style>

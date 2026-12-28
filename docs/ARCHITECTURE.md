@@ -115,6 +115,11 @@ related control: the Save icon, the lit Next button, the Sources panel, the pin 
   tracks, so indexes count playable tracks.
 - AC-3, E-AC-3, DTS and TrueHD are converted to AAC by `electron/proxy.ts` (cached in `cache/audio`).
   `engine/sidecar.ts` plays the result in a hidden audio element that follows the video and corrects drift over 0.12 s.
+- HEVC cannot be decoded by this Electron build on Linux (no decoder in VA-API, none in ffmpeg). `Proxies.video`
+  re-encodes the picture to H.264 (every audio track copied) into `cache/video` at low priority, and `dispose()` stops
+  it when the app quits. `engine/videoProxy.svelte.ts` looks for an earlier copy, starts a conversion when asked and
+  tracks progress (`rp:proxy-progress` with `kind: 'video'`), all keyed by the path of the original. `Layer` plays the
+  copy in place of the file.
 - `electron/pgs.ts` decodes PGS subtitles to images. `tracks.ts` first undoes Matroska block compression.
 - `src/shared/subtitles.ts` parses `.srt`, `.vtt` and `.ass`. `SubtitleOverlay` draws the cues.
 - ffmpeg is unpacked from the asar archive so it can run.
@@ -141,10 +146,10 @@ browser keeps blob URLs and file handles. Demo clips use `demo:` URLs, which sur
 - IPC handlers check the sender (`trusted`) and validate arguments.
 - CORS headers on media and image responses are relaxed so canvases can read remote pictures and video.
 - The Chromium switches are chosen in `electron/flags.ts` and tested. Linux uses native Wayland where available and
-  VA-API decoding (`AcceleratedVideoDecodeLinuxGL`); `RP_SOFTWARE_DECODE=1` turns that off. Chromium ignores a feature
+  VA-API decoding of H.264, VP8 and VP9 (`AcceleratedVideoDecodeLinuxGL`); `RP_SOFTWARE_DECODE=1` turns that off. Chromium ignores a feature
   name it does not know, so check a renamed one against the installed Electron.
-- A video Chromium cannot decode (HEVC without a hardware decoder) still plays its sound: no error, `videoWidth` 0.
-  `lacksPicture` (`engine/track.ts`) catches it and the layer shows the failure message.
+- A video Chromium cannot decode (HEVC) still plays its sound: no error, `videoWidth` 0. `lacksPicture`
+  (`engine/track.ts`) catches it, and the layer shows the failure message with a button for an H.264 copy.
 - Keep on top reports what the system actually did, since a Wayland compositor may ignore it.
 - `preload.ts` is built as CommonJS because a sandboxed preload cannot be an ES module.
 

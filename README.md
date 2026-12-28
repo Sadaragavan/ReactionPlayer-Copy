@@ -58,6 +58,9 @@ right-click → **Open** the first time on macOS.
   file beside the video, or any `.srt`, `.vtt`, `.ass` or `.ssa`. PGS subtitles work; VobSub and DVB do not.
 - **AC-3, E-AC-3, DTS and TrueHD audio.** Chromium cannot decode these, so the bundled ffmpeg converts that track to
   AAC the first time, which can take up to a minute. The copy is cached.
+- **HEVC (H.265) video.** Electron cannot decode it on Linux, so the layer offers **Convert to H.264**. The bundled
+  ffmpeg makes a copy in the cache folder (it can take a while for an episode; your file is not changed) and every layer playing
+  that file uses the copy from then on. Copies unused for a month are deleted.
 - **Presets.** Save layouts, and line videos up frame by frame in the alignment studio (onion skin or wipe).
 - **Window.** Theater mode, fullscreen and keep on top.
 - **Copy frame.** Right-click a layer to copy its current picture.
@@ -112,10 +115,10 @@ Sessions, presets, settings, thumbnails and the wallpaper are plain files here (
 
 ## Troubleshooting
 
-- **A video plays its sound but shows no picture.** The layer says why. It is almost always HEVC (H.265), which
-  Chromium decodes only on the graphics chip. Linux needs a VA-API driver (`vainfo`, from `libva-utils`, should list
-  `VAProfileHEVCMain`). Windows needs "HEVC Video Extensions" from the Microsoft Store. Otherwise, make an H.264 copy:
-  `ffmpeg -i in.mkv -c:v libx264 -crf 18 -c:a copy out.mkv`. H.264 (also 10-bit), VP8, VP9 and AV1 play on any computer.
+- **A video plays its sound but shows no picture.** The layer says why. It is almost always HEVC (H.265): Electron has
+  no HEVC decoder on Linux, and Windows needs "HEVC Video Extensions" from the Microsoft Store. Press **Convert to
+  H.264** in the layer, or make a copy yourself: `ffmpeg -i in.mkv -c:v libx264 -crf 18 -c:a copy out.mkv`. H.264
+  (also 10-bit), VP8, VP9 and AV1 play directly.
 - **Every video is black but the sound plays, even H.264.** The graphics driver decodes wrongly. Start with
   `RP_SOFTWARE_DECODE=1` (Linux) to decode on the processor.
 - **Playback stutters.** Check **Preferences → Video decoding**. On Linux, install a VA-API driver (AMD's comes with

@@ -34,8 +34,15 @@ Home looks like a game title screen. The exception stays inside `components/home
 
 ## What has been tested
 
-**2026-12-24, HEVC with no picture** (Linux, Electron under Xvfb, no VA-API): an HEVC source played its sound with a
-black layer and no message; now the layer explains it. H.264 (8 and 10-bit), VP9 and AV1 sources show no message.
+**2026-12-27, HEVC conversion and hover labels** (Linux, Electron under Xvfb, one core, driven with Playwright): an HEVC
+source shows the message and a **Convert to H.264** button; converting (also while playing) swaps in a picture in sync
+with the reaction, and the copy is reused after a restart. At rest the top-right buttons are 40 px icons; one reveals
+its name on hover or keyboard focus, and a pointer sweep across them never flip-flops. Throughput: about 0.9x
+realtime for 1080p on that one core. Confirmed in the Electron files: no HEVC decoder in `libffmpeg.so`, no H.265
+VA-API delegate.
+
+**2026-12-24, HEVC with no picture** (Linux, Electron under Xvfb): an HEVC source played its sound with a black layer
+and no message. H.264 (8 and 10-bit), VP9 and AV1 sources show no message.
 
 **2026-12-24, player controls** (Linux, Electron under Xvfb, driven with Playwright):
 
@@ -50,8 +57,8 @@ clipboard, fullscreen, layer order and locking, restart and missing-file handlin
 
 ## Not tested
 
-- Real hardware on Arch and Wayland: VA-API decoding (whether the corrected flags make HEVC play, and whether any
-  driver then shows black video), clipboard, keep on top, and whether the compositor takes
+- Real hardware on Arch and Wayland: VA-API decoding (whether the corrected flags speed up H.264 and VP9, and whether
+  any driver then shows black video), how long an HEVC conversion takes on a laptop, clipboard, keep on top, and whether the compositor takes
   `Alt` or `Ctrl` with arrows.
 - Whether converted AC-3 audio is audible and in sync.
 - Windows and macOS builds on real machines.
@@ -59,6 +66,7 @@ clipboard, fullscreen, layer order and locking, restart and missing-file handlin
 
 ## Known gaps
 
+- A conversion has no cancel button: quitting the app stops it. Copies are larger than the HEVC original.
 - No HLS or DASH.
 - `src/assets/fonts/` has no license file for Archivo.
 - Phone-sized browser windows: the Layers panel leaves the canvas about 94 px wide, the dock has no labels, and the

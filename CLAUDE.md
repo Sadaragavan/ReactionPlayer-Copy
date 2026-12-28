@@ -40,6 +40,8 @@ Change `version` in `package.json` only when cutting a release, and move the `[U
 
 - Chromium ignores a feature name it does not know. Before editing `electron/flags.ts`, check the name in the installed
   Electron: `strings node_modules/electron/dist/electron | grep kAcceleratedVideoDecodeLinuxGL` (names carry a `k`).
+- Electron's Linux build has no HEVC decoder (none in VA-API, none in ffmpeg), so no switch can play it. The layer
+  converts it to H.264 instead (`Proxies.video`, `engine/videoProxy.svelte.ts`). Do not tell users a flag fixes it.
 - Desktop stores a local video's absolute path (`SessionVideo.filePath`). A browser keeps only the name.
 - Chromium cannot decode some audio tracks. Never assume `video.audioTracks` lists all of them; use
   `playback.refreshAudio`.

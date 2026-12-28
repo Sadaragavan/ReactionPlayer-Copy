@@ -15,6 +15,8 @@ Will ship as 0.2.0.
   plain files, written atomically.
 - Hardware decoding (VA-API) and native Wayland on Linux. Preferences shows whether decoding uses the graphics chip
   and whether HEVC (H.265) will show a picture. `RP_SOFTWARE_DECODE=1` decodes on the processor instead.
+- **HEVC (H.265) videos** can be converted to an H.264 copy from their layer: bundled ffmpeg, low priority, kept in the
+  cache and reused after a restart.
 - **Layer ordering** in the Layers panel, the **Arrange** menu and the keyboard. Each layer can be hidden or locked.
   Two presets put the reaction over the source.
 - **Several sources** for one reaction, with a timed or manual break between them, a source list, Previous and Next.
@@ -31,7 +33,7 @@ Will ship as 0.2.0.
 - **Keys follow VLC.** Previous source is `P`, speed is `[` `]` `=`, and Shift, Alt and Ctrl with arrows jump
   further. Arrows no longer step frames when paused (use `E` and `,`). The panel moved to `Ctrl+L` and layer order to
   `PgUp` and `PgDn`.
-- Main buttons show words on wide windows.
+- The buttons at the top right slide their names out on hover. Home and the link toggle show theirs on wide windows.
 - Nothing pops up over the video. Status shows in the control it belongs to.
 - Fullscreen hides the controls (optional).
 - Every video is audible by default. **Mute the other videos** restores the old behavior.
@@ -46,10 +48,12 @@ Will ship as 0.2.0.
 
 ### Fixed
 
-- A video Chromium cannot decode (HEVC without a hardware decoder, say) showed black with its sound playing and no
-  message. The layer now says why.
+- A video Chromium cannot decode (HEVC, say) showed black with its sound playing and no message. The layer now says
+  why and offers to convert it.
 - On Linux the switches meant to turn on VA-API decoding used feature names Chromium 156 no longer has, so they did
-  nothing and HEVC files could not play. They now use the current names.
+  nothing. They now use the current names. They help H.264, VP8 and VP9; HEVC cannot be decoded on Linux at all in this
+  Electron build.
+- Converting AC-3 audio never showed progress.
 - Desktop settings were not saved, and closing during startup could empty `settings.json`.
 - Linking or unlinking could restart the second source.
 - Files with several audio tracks showed only one.

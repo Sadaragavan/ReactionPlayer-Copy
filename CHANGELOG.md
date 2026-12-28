@@ -26,6 +26,8 @@ Will ship as 0.2.0.
   horizontally scrollable strip.
 - **HEVC (H.265) videos** can be converted to an H.264 copy from their layer. On Linux this tries VA-API with system
   ffmpeg and falls back to the bundled CPU encoder. Conversions can be canceled; completed copies are cached and reused after a restart.
+- **Preferences → Video** gains “Convert HEVC in the background”: when on, HEVC videos are converted to H.264
+  automatically as they join a session, so the picture is ready without waiting. Off by default.
 - **Layer ordering** in the Layers panel, the **Arrange** menu and the keyboard. Each layer can be hidden or locked.
   Two presets put the reaction over the source.
 - **Several sources** for one reaction, with a timed or manual break between them, a source list, Previous and Next.

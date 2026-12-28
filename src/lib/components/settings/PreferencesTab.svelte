@@ -161,6 +161,10 @@
       <span class="text-[13px] {hardwareDecode ? 'text-fg-2' : 'text-accent'}">{hardwareDecode ? 'Hardware' : 'Software'}{gpu.renderer ? ` · ${gpu.renderer}` : ''}</span>
     </SettingRow>
   {/if}
+
+  <SettingRow title="Pre-convert HEVC videos" hint="Convert HEVC (H.265) videos to H.264 in the background when they join a session, so the picture is ready without waiting. Takes minutes per episode and uses disk space.">
+    <Switch label="Convert HEVC in the background" checked={p.preConvertHevc} onchange={(v) => settings.patchPlayback({ preConvertHevc: v })} />
+  </SettingRow>
 </Section>
 
 <Section title="New session" intro="Default choices when starting a new session.">

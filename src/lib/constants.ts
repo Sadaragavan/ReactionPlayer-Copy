@@ -38,7 +38,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     muteOthers: false,
     fullscreenTheater: true,
     keepOnTop: false,
-    sourcePromptMinutes: 15
+    sourcePromptMinutes: 15,
+    preConvertHevc: false
   }
 };
 

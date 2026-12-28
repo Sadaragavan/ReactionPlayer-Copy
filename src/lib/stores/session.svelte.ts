@@ -18,10 +18,14 @@ import { migrateSession } from '../engine/migrate';
 import { type NewSessionInput, buildSession, cloneSession, exportConfig } from '../engine/sessionFactory';
 import { offsetsFromLocals, rebaseOffsets } from '../engine/timeline';
 import { type ZOp, reorder, canReorder, zFromTopFirst } from '../engine/zorder';
+import { mediaTracks } from '../engine/mediaTracks.svelte';
+import { videoProxy } from '../engine/videoProxy.svelte';
+import { desktop } from '../platform';
 import type { ID, LayerTransform, LayoutType, Preset, Session, SessionVideo, SourceItem, SubtitleSetting } from '../types';
 import { uid } from '../utils/format';
 import { saveJSON, slugify, type SaveOutcome } from '../utils/file';
 import { idbDelete, idbGet, idbGetAll, idbPut, lsGet, lsRemove, lsSet } from './persistence';
+import { settings } from './settings.svelte';
 import { ui } from './ui.svelte';
 
 const byRecent = (a: Session, b: Session) => b.lastModified - a.lastModified;
@@ -83,7 +87,23 @@ class SessionStore {
     this.missing = [];
     this.#remember(session.id);
     void this.save();
+    void this.#preConvert(session.videos);
     return session;
+  }
+
+  /** If background HEVC pre-conversion is on, start converting HEVC files as they join the session. Skips files that already have a copy or a conversion in progress. */
+  async #preConvert(videos: SessionVideo[]): Promise<void> {
+    if (!settings.playback.preConvertHevc || !desktop) return;
+    for (const v of videos) {
+      if (!v.filePath) continue;
+      // Skip if a copy already exists or a conversion is running/failed for this path.
+      if (videoProxy.urls[v.filePath] || videoProxy.status[v.filePath]) continue;
+      const mediaId = this.mediaIdOf(v);
+      const probe = await mediaTracks.prefetch(mediaId, v.filePath);
+      if (probe?.videoCodec && /HEVC|hvc1|hev1/i.test(probe.videoCodec)) {
+        void videoProxy.convert(v.filePath);
+      }
+    }
   }
 
   /** Opens a saved session. Viewports always start locked so nothing moves by accident. */
@@ -99,6 +119,7 @@ class SessionStore {
     this.activeId = null;
     this.#remember(id);
     this.missing = await restoreSessionMedia(s);
+    void this.#preConvert(s.videos);
     return true;
   }
 
@@ -306,6 +327,18 @@ class SessionStore {
     this.#ensureSteadyMaster(v);
     this.#mirror(v);
     this.schedule();
+    // Fire-and-forget background pre-conversion for the new source.
+    const path = input.filePath;
+    if (settings.playback.preConvertHevc && desktop && path) {
+      void (async () => {
+        const probe = await mediaTracks.prefetch(id, path);
+        if (probe?.videoCodec && /HEVC|hvc1|hev1/i.test(probe.videoCodec)) {
+          if (!videoProxy.urls[path] && !videoProxy.status[path]) {
+            void videoProxy.convert(path);
+          }
+        }
+      })();
+    }
     return id;
   }
 

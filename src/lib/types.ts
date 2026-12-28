@@ -261,6 +261,8 @@ export interface PlaybackPrefs {
   loop: boolean;
   /** New sessions mute every video but the master. Off (default): every video is audible, the reaction included. */
   muteOthers: boolean;
+  /** Convert HEVC (H.265) videos to H.264 in the background when they join a session, so the picture is ready without waiting. Takes minutes per episode and uses disk space. Off by default. */
+  preConvertHevc: boolean;
   /** Fullscreen also hides the controls (theater mode), and leaving it brings them back. */
   fullscreenTheater: boolean;
   /** Keep the window above other windows, like picture-in-picture. Applied each time the app starts. */

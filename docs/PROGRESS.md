@@ -110,7 +110,6 @@ clipboard, fullscreen, layer order and locking, restart and missing-file handlin
   changes and the reaction plays, so they are believed harmless. The cause is unconfirmed.
 - H.264 copies can be larger than the HEVC original. New conversions start only on request.
 - No HLS or DASH.
-- `src/assets/fonts/` has no license file for Archivo.
 - Phone-sized browser windows: the Layers panel leaves the canvas about 94 px wide, the dock has no labels, and the
   transport drops frame steps, speed and volume.
 - "Try the demo" in New session shows no loading state.

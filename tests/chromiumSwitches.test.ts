@@ -8,9 +8,15 @@ describe('Chromium switches', () => {
   it('decodes video on the graphics chip on Linux, under the names Chromium 156 knows', () => {
     const features = value('linux')?.split(',');
     expect(features).toContain('AcceleratedVideoDecodeLinuxGL');
-    // Renamed in Chromium: it ignores these without a word, which is how HEVC stayed unplayable.
+    // Renamed in Chromium, which ignores the old names without a word.
     expect(features).not.toContain('VaapiVideoDecoder');
     expect(features).not.toContain('VaapiVideoDecodeLinuxGL');
+  });
+
+  it('turns on system HEVC decoding on Windows and macOS only', () => {
+    expect(value('win32')?.split(',')).toContain('PlatformHEVCDecoderSupport');
+    expect(value('darwin')).toBe('PlatformHEVCDecoderSupport');
+    expect(value('linux')).not.toContain('PlatformHEVCDecoderSupport');
   });
 
   it('RP_SOFTWARE_DECODE turns graphics-chip decoding off', () => {
@@ -21,7 +27,7 @@ describe('Chromium switches', () => {
 
   it('sets enable-features once, and not at all when there is nothing to enable', () => {
     expect(chromiumSwitches('linux', {}).filter(([n]) => n === 'enable-features')).toHaveLength(1);
-    expect(value('darwin')).toBeUndefined();
+    expect(chromiumSwitches('linux', { RP_SOFTWARE_DECODE: '1' }).filter(([n]) => n === 'enable-features')).toHaveLength(1);
   });
 
   it('keeps the Windows capture fix and the Linux-only options on their own systems', () => {

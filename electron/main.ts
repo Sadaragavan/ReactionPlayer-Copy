@@ -268,9 +268,23 @@ function registerIpc(): void {
   handle('rp:proxy:audio', async (e, path: string, index: number) => {
     if (!isVideoPath(str(path)) || !Number.isInteger(index) || index < 0 || index > 64) throw new Error('Invalid audio request.');
     const file = await proxies.audio(path, index, (fraction) => {
-      if (!e.sender.isDestroyed()) e.sender.send('rp:proxy-progress', { path, index, fraction });
+      if (!e.sender.isDestroyed()) e.sender.send('rp:proxy-progress', { kind: 'audio', path, index, fraction });
     });
     return { url: toMediaUrl(file) };
+  });
+
+  handle('rp:proxy:video', async (e, path: string) => {
+    if (!isVideoPath(str(path))) throw new Error('Invalid video request.');
+    const file = await proxies.video(path, (fraction) => {
+      if (!e.sender.isDestroyed()) e.sender.send('rp:proxy-progress', { kind: 'video', path, index: 0, fraction });
+    });
+    return { url: toMediaUrl(file) };
+  });
+
+  handle('rp:proxy:video-cached', async (_e, path: string) => {
+    if (!isVideoPath(str(path))) throw new Error('Invalid video request.');
+    const file = await proxies.cachedVideo(path);
+    return file ? { url: toMediaUrl(file) } : null;
   });
 
   handle('rp:gpu', async () => {
@@ -333,6 +347,8 @@ function relaxMediaCors(): void {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  app.on('will-quit', () => proxies?.dispose());
+
   app.on('second-instance', () => {
     if (!win) return;
     if (win.isMinimized()) win.restore();
@@ -341,7 +357,8 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     storage = new Storage(app.getPath('userData'));
-    proxies = new Proxies(join(app.getPath('userData'), 'cache', 'audio'));
+    const cache = join(app.getPath('userData'), 'cache');
+    proxies = new Proxies(join(cache, 'audio'), join(cache, 'video'));
     void proxies.prune();
     protocol.handle(MEDIA_SCHEME, (request) => handleMediaRequest(request));
     session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));

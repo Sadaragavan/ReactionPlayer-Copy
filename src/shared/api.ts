@@ -127,12 +127,16 @@ export interface ElectronAPI {
     /** Native “open” dialog for a subtitle file. */
     pickFile(): Promise<{ path: string; name: string; text: string } | null>;
   };
-  /** Playable copies of what Chromium cannot play (the audio of AC-3, E-AC-3, DTS and TrueHD tracks). */
+  /** Playable copies of what Chromium cannot play (the audio of AC-3, E-AC-3, DTS and TrueHD tracks, and the picture of HEVC videos). */
   proxy: {
     /** Converts one audio track to AAC (cached) and returns the URL that plays it. Rejects when ffmpeg is missing or fails. */
     prepareAudio(path: string, index: number): Promise<{ url: string }>;
+    /** Converts a video to H.264 (cached) and returns the URL that plays it. Takes minutes for an episode. Rejects when ffmpeg is missing or fails. */
+    prepareVideo(path: string): Promise<{ url: string }>;
+    /** The URL of an earlier H.264 copy, or null when there is none. Starts no conversion. */
+    cachedVideo(path: string): Promise<{ url: string } | null>;
     /** Progress (0–1) of conversions, as they run. Returns the unsubscribe. */
-    onProgress(listener: (e: { path: string; index: number; fraction: number }) => void): () => void;
+    onProgress(listener: (e: { kind: 'audio' | 'video'; path: string; index: number; fraction: number }) => void): () => void;
   };
   /** How this computer decodes video: what Chromium reports about the GPU. */
   gpuStatus(): Promise<{ videoDecode: string; rasterization: string; renderer: string }>;

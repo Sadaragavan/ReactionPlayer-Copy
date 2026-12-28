@@ -14,8 +14,10 @@
   import { desktop } from '$lib/platform';
   import { playback } from '$lib/engine/playback.svelte';
   import { audioProxy } from '$lib/engine/audioProxy.svelte';
+  import { videoProxy } from '$lib/engine/videoProxy.svelte';
   import { mediaTracks, videoCodecName } from '$lib/engine/mediaTracks.svelte';
   import { subtitles } from '$lib/engine/subtitles.svelte';
+  import Button from '$lib/components/ui/Button.svelte';
   import { session } from '$lib/stores/session.svelte';
   import { settings } from '$lib/stores/settings.svelte';
   import type { ID, IconComponent, SessionVideo, VideoRole } from '$lib/types';
@@ -47,22 +49,32 @@
   );
 
   // `session.missing` is reactive, the file registry behind `playableUrl` is not: reading it keeps the URL fresh after a relink.
+  /** The local file this layer plays on the desktop: the one an H.264 copy can stand in for. */
+  const path = $derived(desktop ? video.filePath : undefined);
+  const converted = $derived(path ? videoProxy.urls[path] : undefined);
   const src = $derived.by(() => {
     void session.missing;
-    return playableUrl({ id: session.mediaIdOf(video), kind: video.kind, url: video.url });
+    return converted ?? playableUrl({ id: session.mediaIdOf(video), kind: video.kind, url: video.url });
   });
   const needsFile = $derived(video.kind === 'file' && !src);
   const codec = $derived(videoCodecName(mediaTracks.probes[session.mediaIdOf(video)]?.videoCodec));
   const hevc = $derived(codec.startsWith('HEVC'));
+  const conversion = $derived(path ? videoProxy.status[path] : undefined);
+  /** Whether an earlier copy has been looked for, so a layer shows the answer instead of offering a copy that exists. */
+  const lookedUp = $derived(!path || !!videoProxy.checked[path]);
   const advice = $derived(
-    !hevc
-      ? 'MP4 (H.264) and WebM play everywhere.'
-      : desktop?.platform === 'win32'
-        ? 'Install “HEVC Video Extensions” from the Microsoft Store, or use an H.264 copy of the file.'
-        : desktop?.platform === 'linux'
-          ? 'It needs graphics-chip decoding (VA-API). See Preferences → Video, or use an H.264 copy of the file.'
-          : 'Use an H.264 copy of the file.'
+    hevc && desktop?.platform === 'win32'
+      ? 'Install “HEVC Video Extensions” from the Microsoft Store, or convert it to H.264.'
+      : path
+        ? 'Convert it to H.264 to see the picture. Your file isn’t changed.'
+        : hevc
+          ? 'Use an H.264 copy of the file.'
+          : 'MP4 (H.264) and WebM play everywhere.'
   );
+  // A copy made earlier takes over as soon as the layer finds it cannot show the file.
+  $effect(() => {
+    if (failed && path) void videoProxy.lookup(path);
+  });
 
   /** Layer box in px, measured by the clip box below. */
   let bw = $state(0);
@@ -139,12 +151,23 @@
             <span class="max-w-full truncate text-[12.5px]">Choose “{video.fileName ?? video.title}”</span>
           </button>
         </div>
-      {:else if failed}
+      {:else if failed && lookedUp}
         <div class="absolute inset-0 grid place-items-center bg-black p-3 text-center">
-          <div class="flex flex-col items-center gap-1.5 text-fg-2">
-            <TriangleAlert size={20} strokeWidth={1.6} class="text-danger" />
-            <span class="text-[12.5px]">{hevc ? 'This computer can’t decode HEVC (H.265).' : codec ? `Can’t decode the ${codec} video in this file.` : 'This video can’t be shown here.'}</span>
-            <span class="text-[11.5px] text-fg-3">{advice}</span>
+          <div class="flex max-w-full flex-col items-center gap-1.5 text-fg-2">
+            {#if conversion && !conversion.error}
+              <span class="text-[12.5px]">Converting to H.264… {Math.round(conversion.fraction * 100)}%</span>
+              <span class="block h-0.5 w-32 bg-line"><span class="block h-full bg-accent" style="width:{conversion.fraction * 100}%"></span></span>
+              <span class="text-[11.5px] text-fg-3">Your file isn’t changed. The copy is kept for next time.</span>
+            {:else}
+              <TriangleAlert size={20} strokeWidth={1.6} class="text-danger" />
+              <span class="text-[12.5px]">{conversion?.error ? 'The conversion failed.' : hevc ? 'Can’t decode HEVC (H.265) video here.' : codec ? `Can’t decode the ${codec} video in this file.` : 'This video can’t be shown here.'}</span>
+              <span class="line-clamp-3 text-[11.5px] text-fg-3 [overflow-wrap:anywhere]">{conversion?.error ?? advice}</span>
+              {#if path}
+                <Button size="sm" class="pointer-events-auto mt-1" onclick={(e) => (e.stopPropagation(), void videoProxy.convert(path))} onpointerdown={(e) => e.stopPropagation()}>
+                  {conversion?.error ? 'Try again' : 'Convert to H.264'}
+                </Button>
+              {/if}
+            {/if}
           </div>
         </div>
       {/if}

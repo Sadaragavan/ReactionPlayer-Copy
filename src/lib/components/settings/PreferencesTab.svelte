@@ -47,7 +47,7 @@
     (hardwareDecode
       ? 'The graphics chip decodes video, leaving the processor free for syncing.'
       : 'The processor is decoding video, so two videos at once can stutter on a laptop. Updating your graphics driver usually turns on hardware decoding.') +
-      (hevc === false ? ' HEVC (H.265) videos play their sound here but show no picture.' : '')
+      (hevc === false ? ' HEVC (H.265) can’t be decoded here, so the player offers to convert those videos to H.264.' : '')
   );
   onMount(() => {
     void desktop?.gpuStatus().then((g) => (gpu = g)).catch(() => undefined);

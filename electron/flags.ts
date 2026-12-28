@@ -3,7 +3,8 @@
  *
  * Chromium ignores a feature name it does not know, so a renamed one fails silently. Before changing a name, check that
  * the installed Electron has it: `strings node_modules/electron/dist/electron | grep kAcceleratedVideoDecodeLinuxGL`
- * (the binary stores each feature with a leading `k`).
+ * (the binary stores each feature with a leading `k`). That checks the Linux build only: a name missing there says
+ * nothing about the Windows and macOS builds.
  */
 export type Switch = [name: string, value?: string];
 
@@ -18,10 +19,14 @@ export function chromiumSwitches(platform: string, env: Record<string, string | 
       // Escape hatch when the graphics driver decodes video wrongly (a black picture with sound).
       switches.push(['disable-accelerated-video-decode']);
     } else {
-      // Decoding on the graphics chip through VA-API. It is also the only way Chromium decodes HEVC (H.265) on Linux:
-      // without it an HEVC file plays its sound and shows no picture.
+      // Decoding H.264, VP8 and VP9 on the graphics chip through VA-API. This Electron build cannot decode HEVC (H.265) on
+      // Linux at all, on the chip or in software, so no switch helps: the player converts such files to H.264 instead.
       features.push('AcceleratedVideoDecodeLinuxGL', 'VaapiIgnoreDriverChecks');
     }
+  } else {
+    // HEVC (H.265) is common in anime and movie rips; Windows and macOS decode it through the system's decoder, which
+    // Chromium only uses with this feature.
+    features.push('PlatformHEVCDecoderSupport');
   }
   // `enable-features` can only be set once, so every feature goes into one switch.
   if (features.length) switches.push(['enable-features', features.join(',')]);

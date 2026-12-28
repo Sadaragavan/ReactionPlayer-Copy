@@ -5,6 +5,7 @@
  */
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { constants, setPriority } from 'node:os';
 
 let cached: Promise<string | null> | null = null;
 
@@ -40,9 +41,21 @@ const clock = (h: string, m: string, s: string) => Number(h) * 3600 + Number(m) 
  * Runs ffmpeg with `args` (put `-progress pipe:1 -nostats` among them for progress) and resolves when it exits cleanly.
  * `onProgress` gets the fraction done, once ffmpeg has reported the input's length.
  */
-export function runFfmpeg(bin: string, args: string[], onProgress?: (fraction: number) => void): Promise<void> {
+export function runFfmpeg(
+  bin: string,
+  args: string[],
+  onProgress?: (fraction: number) => void,
+  options: { signal?: AbortSignal; lowPriority?: boolean } = {}
+): Promise<void> {
   return new Promise((resolve, reject) => {
-    const p = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const p = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, signal: options.signal });
+    if (options.lowPriority && p.pid) {
+      try {
+        setPriority(p.pid, constants.priority.PRIORITY_BELOW_NORMAL);
+      } catch {
+        /* not allowed here: it runs at normal priority */
+      }
+    }
     let total = 0;
     let err = '';
     p.stderr.on('data', (d: Buffer) => {

@@ -20,6 +20,7 @@ class AudioProxy {
 
   constructor() {
     desktop?.proxy.onProgress((e) => {
+      if (e.kind !== 'audio') return;
       for (const id of this.#waiting.get(`${e.path}|${e.index}`) ?? []) if (this.status[id] && !this.status[id].error) this.status[id] = { fraction: e.fraction };
     });
   }

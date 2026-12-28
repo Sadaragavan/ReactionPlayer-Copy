@@ -482,11 +482,21 @@
     will-change: transform, opacity;
     background: radial-gradient(
       circle,
-      rgb(255 255 255 / 0.14) 0%,
-      rgb(255 255 255 / 0.06) 36%,
-      rgb(255 255 255 / 0.02) 58%,
+      color-mix(in srgb, var(--color-accent) 22%, transparent) 0%,
+      color-mix(in srgb, var(--color-accent) 9%, transparent) 36%,
+      color-mix(in srgb, var(--color-accent) 3%, transparent) 58%,
       transparent 72%
     );
     transition: opacity var(--duration-exit) var(--ease-morph);
+  }
+
+  /* Each control's icon glows in the accent colour on hover, on keyboard focus, and while its state is on. */
+  .reveal-row :global(button svg) {
+    transition: filter var(--duration-exit) var(--ease-morph);
+  }
+  .reveal-row :global(button:hover svg),
+  .reveal-row :global(button:focus-visible svg),
+  .reveal-row :global(button[aria-pressed='true'] svg) {
+    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--color-accent) 65%, transparent));
   }
 </style>

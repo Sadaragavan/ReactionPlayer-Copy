@@ -5,9 +5,9 @@
    * Slots with no still yet draw as a labelled outline so they can be placed
    * before anything is sampled.
    *
-   * Onion skin: the source (top layer) turns see-through so the layer under it
-   * shows. Wipe: the source is cut at the wipe line — the picture on one side of
-   * the line is the source, on the other side whatever lies beneath it.
+   * Onion skin: the top layer turns see-through so the layers under it show. Wipe: the top layer is cut at the wipe
+   * line — the picture on one side of the line is the top layer, on the other side whatever lies beneath it. Which
+   * slot is "top" follows the layer stack (zIndex), not a fixed role.
    */
   import { Film, Layers, UserRound } from '@lucide/svelte';
   import { layerGesture } from '$lib/actions/layerGesture';
@@ -21,9 +21,11 @@
     z: number;
     stage: () => HTMLElement | null | undefined;
     onguides: (guides: SnapGuide[]) => void;
+    /** Whether this slot is the topmost layer in the stack — onion skin and wipe act on it. */
+    top?: boolean;
   }
 
-  let { studio, index, z, stage, onguides }: Props = $props();
+  let { studio, index, z, stage, onguides, top = false }: Props = $props();
 
   const ICON: Record<VideoRole, IconComponent> = { source: Film, reaction: UserRound, extra: Layers };
   const NAME: Record<VideoRole, string> = { source: 'Source', reaction: 'Reaction', extra: 'Extra' };
@@ -40,12 +42,12 @@
     slot?.frame && t ? videoPlacement({ w: bw, h: bh }, slot.frame.width, slot.frame.height, t.crop, t.fit) : null
   );
 
-  /** Opacity on screen: the source goes see-through in onion-skin mode, everything else shows as saved. */
-  const opacity = $derived(isSource && studio.mode === 'onion' ? Math.min(t?.opacity ?? 1, studio.onion) : (t?.opacity ?? 1));
+  /** Opacity on screen: the top layer goes see-through in onion-skin mode so the layers beneath show, everything else shows as saved. */
+  const opacity = $derived(top && studio.mode === 'onion' ? Math.min(t?.opacity ?? 1, studio.onion) : (t?.opacity ?? 1));
 
-  /** The part of the source the wipe hides, as a clip-path. Anything under the line shows the layers beneath. */
+  /** The part of the top layer the wipe hides, as a clip-path. Anything under the line shows the layers beneath. */
   const clip = $derived.by(() => {
-    if (!isSource || studio.mode !== 'wipe' || !t) return '';
+    if (!top || studio.mode !== 'wipe' || !t) return '';
     if (studio.wipeAxis === 'x') {
       const cut = Math.min(1, Math.max(0, (studio.wipe - t.x) / t.w));
       return `clip-path:inset(0 0 0 ${(cut * 100).toFixed(3)}%)`;

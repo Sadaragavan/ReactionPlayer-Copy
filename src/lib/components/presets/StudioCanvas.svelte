@@ -58,7 +58,7 @@
     style="width:min(100cqw, calc(100cqh * {studio.ratio}));aspect-ratio:{studio.ratio};box-shadow:0 0 0 1px var(--color-line-strong)"
   >
     {#each ordered as l, k (l.i)}
-      <StudioLayer {studio} index={l.i} z={10 + k * 10} stage={() => canvas} onguides={(g) => (guides = g)} />
+      <StudioLayer {studio} index={l.i} z={10 + k * 10} top={k === ordered.length - 1} stage={() => canvas} onguides={(g) => (guides = g)} />
     {/each}
 
     {#each guides as g (g.axis + g.at)}

@@ -319,20 +319,10 @@
   }
 }
 
-/* Top-bar controls: each button owns the gap to its right, so sweeping between them
-   has no dead spots and the right third leads into the next button's name. */
+/* Top-bar controls sit flush with no gap; each button shrinks from its 48 px resting icon slot
+   to its tight label width as its symbol morphs into text. */
 .reveal-row {
-  --reveal-gap: 0.625rem;
-  gap: var(--reveal-gap);
-}
-.reveal-row > button {
-  position: relative;
-}
-.reveal-row > button::after {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  inset-inline: 0 calc(var(--reveal-gap) * -1);
+  gap: 0;
 }
 
 /* A drop target lights up while a file hovers over it. */

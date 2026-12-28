@@ -1,8 +1,9 @@
 <script lang="ts">
   /**
    * The top HUD bar, glued to the window edge with no gap. Home keeps its word on wide
-   * windows, the buttons on the right fade their names in beside their icons around a
-   * fixed row centre, and the session's name turns into a field on double-click.
+   * windows, the buttons on the right sit flush and dynamically morph their symbols into
+   * text (prerendered with Manim) as the pointer scrubs across each resting hover zone,
+   * and the session's name turns into a field on double-click.
    * It fades with the rest of the HUD (see hud.svelte.ts) and, in theater mode,
    * floats over the picture instead of pushing it down.
    */
@@ -11,12 +12,21 @@
   import { saveLayoutAsPreset, setKeepOnTop } from '$lib/engine/appActions';
   import { desktop } from '$lib/platform';
   import { playback } from '$lib/engine/playback.svelte';
-  import { router } from '$lib/stores/router.svelte';
   import { session } from '$lib/stores/session.svelte';
   import { ui } from '$lib/stores/ui.svelte';
   import { isFullscreen, onFullscreenChange, toggleFullscreen } from '$lib/utils/fullscreen';
   import { onMount } from 'svelte';
   import { TOP_H } from './metrics';
+  import {
+    LEFT_LEAD_IN_PX,
+    REST_SLOT,
+    buttonWidthForProgress,
+    computeRevealProgress,
+    computeRippleExtraWidths,
+    computeRowLeft,
+    type MorphDirection,
+    type TopbarMorphId
+  } from './topbarMorph';
 
   interface Props {
     visible: boolean;
@@ -31,74 +41,216 @@
 
   const s = $derived(session.current);
   const locked = $derived(session.isLocked);
-  // Keep in step with the top-right controls below: the two groups must have the same count.
-  const controlSlots = $derived(Array.from({ length: desktop ? 7 : 6 }, (_, i) => i));
   let fullscreen = $state(false);
   let editing = $state(false);
   let draft = $state('');
 
   type RevealKey = 'lock' | 'layers' | 'save' | 'onTop' | 'shortcuts' | 'theater' | 'fullscreen';
-  const revealKeys = new Set<RevealKey>(['lock', 'layers', 'save', 'onTop', 'shortcuts', 'theater', 'fullscreen']);
-  let pointerReveal = $state<RevealKey | null>(null);
+  // Single source of truth for resting slot count, button order, and hover math.
+  const revealKeys = $derived<RevealKey[]>(
+    desktop
+      ? ['lock', 'layers', 'save', 'onTop', 'shortcuts', 'theater', 'fullscreen']
+      : ['lock', 'layers', 'save', 'shortcuts', 'theater', 'fullscreen']
+  );
+  const revealKeySet = $derived(new Set<RevealKey>(revealKeys));
+  let pointerInside = $state(false);
+  let pointerTargets = $state<number[]>([]);
+  let morphValues = $state<Record<RevealKey, number>>({
+    lock: 0,
+    layers: 0,
+    save: 0,
+    onTop: 0,
+    shortcuts: 0,
+    theater: 0,
+    fullscreen: 0
+  });
   let focusedReveal = $state<RevealKey | null>(null);
-  const activeReveal = $derived(pointerReveal ?? focusedReveal);
+  const morphIdFor = (key: RevealKey): TopbarMorphId => {
+    if (key === 'lock') return locked ? 'lock-closed' : 'lock-open';
+    if (key === 'save') return saved === 'ok' ? 'save-ok' : saved === 'failed' ? 'save-failed' : 'save';
+    if (key === 'onTop') return ui.onTop ? 'onTop-active' : 'onTop';
+    if (key === 'fullscreen') return fullscreen ? 'fullscreen-exit' : 'fullscreen';
+    return key;
+  };
+  const rowMetrics = $derived.by(() => {
+    const progress = revealKeys.map((k) => morphValues[k]);
+    const extras = computeRippleExtraWidths(progress);
+    const widths = revealKeys.map((k, i) => buttonWidthForProgress(morphIdFor(k), progress[i]) + extras[i]);
+    return {
+      extras: Object.fromEntries(revealKeys.map((k, i) => [k, extras[i]])) as Partial<Record<RevealKey, number>>,
+      left: computeRowLeft(widths)
+    };
+  });
+  const rippleExtras = $derived(rowMetrics.extras);
+  const rowLeft = $derived(rowMetrics.left);
+  let rowEl: HTMLElement | null = $state(null);
+  let barEl: HTMLElement | null = $state(null);
+  let rowRect: DOMRect | null = null;
+  let barRect: DOMRect | null = null;
+  let glowActive = $state(false);
+  let glowX = $state(0);
+  let glowY = $state(0);
+  let morphDir = $state<MorphDirection>(1);
+  let lastPointerX: number | null = null;
+  let rafId = 0;
+  let lastFrame = 0;
+  const GLOW_SIZE = 180;
 
-  // 40 px resting button width + 8.75 px gap (0.625 rem at the 14 px root), matches app.css.
-  const REVEAL_GAP = 8.75;
-  const BUTTON_W = 40;
-
-  let lastBtn: HTMLElement | null = null;
-  let lastRect: DOMRect | null = null;
+  const prefersReducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function revealKeyOf(target: EventTarget | null): RevealKey | null {
     if (!(target instanceof Element)) return null;
     const key = target.closest<HTMLElement>('[data-reveal-key]')?.dataset.revealKey;
-    return key && revealKeys.has(key as RevealKey) ? (key as RevealKey) : null;
+    return key && revealKeySet.has(key as RevealKey) ? (key as RevealKey) : null;
   }
 
-  /** Split each control's hover zone into thirds: the left and middle thirds reveal that
-   *  button, the right third leads into the next one. Each button owns the gap to its right,
-   *  so sweeping between buttons never crosses dead space and crossfades into the adjacent name.
-   *  Cached button geometry keeps pointer moves from forcing layout. */
+  function targetFor(key: RevealKey, idx: number): number {
+    if (focusedReveal === key) return 1;
+    return pointerInside ? (pointerTargets[idx] ?? 0) : 0;
+  }
+
+  function stopRaf() {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    lastFrame = 0;
+  }
+
+  function snapAll() {
+    stopRaf();
+    const keys = revealKeys;
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      morphValues[k] = targetFor(k, i);
+    }
+  }
+
+  /** Smoothly ease buttons toward their target when entering/leaving the row or focusing by keyboard;
+   *  stops automatically as soon as every button settles. */
+  function stepMorph(now: number) {
+    rafId = 0;
+    const dt = lastFrame ? Math.min(50, now - lastFrame) : 16.7;
+    lastFrame = now;
+    const keys = revealKeys;
+    let moving = false;
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const target = targetFor(k, i);
+      const cur = morphValues[k];
+      const diff = target - cur;
+      if (Math.abs(diff) <= 0.004) {
+        if (cur !== target) morphValues[k] = target;
+        continue;
+      }
+      // Exponential ease matching ~180 ms enter and ~130 ms exit without abrupt stops.
+      const tau = diff > 0 ? 48 : 36;
+      const factor = 1 - Math.exp(-dt / tau);
+      morphValues[k] = cur + diff * factor;
+      moving = true;
+    }
+    if (moving) rafId = requestAnimationFrame(stepMorph);
+    else lastFrame = 0;
+  }
+
+  function scheduleMorph() {
+    if (prefersReducedMotion()) {
+      snapAll();
+      return;
+    }
+    if (!rafId) rafId = requestAnimationFrame(stepMorph);
+  }
+
+  function updateGlow(e: PointerEvent) {
+    if (!barRect && barEl) barRect = barEl.getBoundingClientRect();
+    if (!barRect) return;
+    glowX = e.clientX - barRect.left;
+    glowY = e.clientY - barRect.top;
+  }
+
+  function trackDirection(x: number, fallbackMovementX = 0) {
+    if (lastPointerX === null) {
+      lastPointerX = x;
+      if (fallbackMovementX > 0.75) morphDir = 1;
+      else if (fallbackMovementX < -0.75) morphDir = -1;
+      return;
+    }
+    const dx = x - lastPointerX;
+    if (dx > 0.75) {
+      morphDir = 1;
+      lastPointerX = x;
+    } else if (dx < -0.75) {
+      morphDir = -1;
+      lastPointerX = x;
+    }
+  }
+
+  function onRevealPointerEnter(e: PointerEvent) {
+    if (e.pointerType === 'touch') return;
+    rowRect = rowEl?.getBoundingClientRect() ?? null;
+    barRect = barEl?.getBoundingClientRect() ?? null;
+    if (!rowRect) return;
+    pointerInside = true;
+    glowActive = true;
+    lastPointerX = null;
+    trackDirection(e.clientX, e.movementX);
+    updateGlow(e);
+    pointerTargets = computeRevealProgress(e.clientX - rowRect.left, revealKeys.length, REST_SLOT);
+    scheduleMorph();
+  }
+
   function onRevealPointer(e: PointerEvent) {
     if (e.pointerType === 'touch') return;
-    const row = e.currentTarget as Element;
-    const btn = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-reveal-key]') : null;
-    if (!btn) {
-      lastBtn = null;
-      lastRect = null;
-      pointerReveal = null;
-      return;
+    if (!rowRect && rowEl) rowRect = rowEl.getBoundingClientRect();
+    if (!rowRect) return;
+    trackDirection(e.clientX, e.movementX);
+    const next = computeRevealProgress(e.clientX - rowRect.left, revealKeys.length, REST_SLOT);
+    const wasInside = pointerInside;
+    pointerInside = true;
+    glowActive = true;
+    updateGlow(e);
+    pointerTargets = next;
+    // While actively scrubbing across the resting row, track the cursor directly so partial
+    // morphs lock 1:1 to pointer position (no lag or overshoot).
+    if (wasInside && !rafId) {
+      const keys = revealKeys;
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        morphValues[k] = focusedReveal === k ? 1 : next[i];
+      }
+    } else {
+      scheduleMorph();
     }
-    if (btn !== lastBtn) {
-      lastBtn = btn;
-      lastRect = btn.getBoundingClientRect();
-    }
-    const rect = lastRect!;
-    const buttons = [...row.querySelectorAll<HTMLElement>('[data-reveal-key]')];
-    const index = buttons.indexOf(btn);
-    if (index === -1) {
-      pointerReveal = null;
-      return;
-    }
-    const zoneW = BUTTON_W + REVEAL_GAP;
-    const third = zoneW > 0 ? Math.floor((e.clientX - rect.left) / (zoneW / 3)) : 0;
-    const side = Math.max(0, Math.min(2, third));
-    const keys = buttons
-      .map((b) => { const k = b.dataset.revealKey; return k && revealKeys.has(k as RevealKey) ? (k as RevealKey) : null; })
-      .filter((k): k is RevealKey => k !== null);
-    // The right third leads into the next button; left and middle thirds stay on this one.
-    pointerReveal = side >= 2 && index + 1 < keys.length ? keys[index + 1] : keys[index];
+  }
+
+  function onRevealPointerLeave() {
+    rowRect = null;
+    barRect = null;
+    lastPointerX = null;
+    pointerInside = false;
+    glowActive = false;
+    pointerTargets = [];
+    scheduleMorph();
   }
 
   function onRevealFocusIn(e: FocusEvent) {
     const target = e.target;
     focusedReveal = target instanceof HTMLElement && target.matches(':focus-visible') ? revealKeyOf(target) : null;
+    scheduleMorph();
+  }
+
+  function onRevealFocusOut() {
+    focusedReveal = null;
+    scheduleMorph();
   }
 
   onMount(() => {
     fullscreen = isFullscreen();
-    return onFullscreenChange((on) => (fullscreen = on));
+    const offFullscreen = onFullscreenChange((on) => (fullscreen = on));
+    return () => {
+      stopRaf();
+      offFullscreen();
+    };
   });
 
   function startRename() {
@@ -147,7 +299,10 @@
   }
 </script>
 
+<svelte:window onresize={() => { rowRect = null; barRect = null; }} />
+
 <div
+  bind:this={barEl}
   class="hud-bar absolute inset-x-0 top-0 z-40 flex items-center gap-0.5 border-b border-line pr-12 pl-1.5 {overlay ? 'bg-black/90' : 'bg-black'}"
   style="height:{TOP_H}px"
   data-show={visible}
@@ -157,20 +312,25 @@
   tabindex="-1"
   onpointerenter={() => onhover(true)}
   onpointerleave={() => {
-    pointerReveal = null;
+    onRevealPointerLeave();
     onhover(false);
   }}
-  onpointerover={onRevealPointer}
-  onpointermove={onRevealPointer}
   onfocusin={onRevealFocusIn}
-  onfocusout={() => (focusedReveal = null)}
+  onfocusout={onRevealFocusOut}
 >
-  <IconButton icon={House} text="Home" label="Home" side="bottom" onclick={onhome} />
-  <span class="mx-1 h-5 w-px bg-line"></span>
+  <div class="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
+    <div
+      class="reveal-glow"
+      style="width:{GLOW_SIZE}px;height:{GLOW_SIZE}px;opacity:{glowActive ? 1 : 0};transform:translate3d({(glowX - GLOW_SIZE / 2).toFixed(1)}px,{(glowY - GLOW_SIZE / 2).toFixed(1)}px,0)"
+    ></div>
+  </div>
+
+  <IconButton class="relative z-10" icon={House} text="Home" label="Home" side="bottom" onclick={onhome} />
+  <span class="relative z-10 mx-1 h-5 w-px bg-line"></span>
 
   {#if editing}
     <input
-      class="input h-8 max-w-[320px] min-w-0 flex-1 text-[13.5px]"
+      class="input relative z-10 h-8 max-w-[320px] min-w-0 flex-1 text-[13.5px]"
       aria-label="Session name"
       bind:value={draft}
       use:focusSelect
@@ -183,7 +343,7 @@
     />
   {:else}
     <button
-      class="min-w-0 truncate rounded-md px-2.5 py-1 text-left text-[13.5px] text-fg-2 transition-colors hover:bg-hover hover:text-fg"
+      class="relative z-10 min-w-0 truncate rounded-md px-2.5 py-1 text-left text-[13.5px] text-fg-2 transition-colors hover:bg-hover hover:text-fg"
       title="Double-click to rename"
       ondblclick={startRename}
     >
@@ -193,28 +353,50 @@
 
   <span class="min-w-0 flex-1"></span>
 
-  <div class="relative shrink-0">
-    <!-- Holds the row at its resting width so a revealed name grows out to both sides. -->
+  <div
+    bind:this={rowEl}
+    class="relative z-10 flex h-full shrink-0 items-center"
+    style="contain: layout style"
+    role="group"
+    aria-label="Player controls"
+    onpointerenter={onRevealPointerEnter}
+    onpointermove={onRevealPointer}
+    onpointerleave={onRevealPointerLeave}
+  >
+    <!-- Left lead-in hover zone so approaching the first button from the left activates it smoothly. -->
+    <span
+      class="pointer-events-auto absolute inset-y-0 z-0"
+      style="left:-{LEFT_LEAD_IN_PX}px;width:{LEFT_LEAD_IN_PX}px"
+      aria-hidden="true"
+    ></span>
+    <!-- Holds the row at its resting width so revealed names grow out without shifting the hover zones. -->
     <div class="reveal-row invisible flex items-center" aria-hidden="true">
-      {#each controlSlots as slot (slot)}
-        <span class="h-[40px] w-[40px]"></span>
+      {#each revealKeys as key (key)}
+        <span class="h-[40px]" style="width:{REST_SLOT}px"></span>
       {/each}
     </div>
-    <div class="reveal-row absolute inset-0 flex items-center justify-center [&>button]:h-[40px] [&>button]:min-w-[40px]">
+    <div
+      class="reveal-row absolute inset-y-0 z-10 flex items-center [&>button]:h-[40px]"
+      style="left:{rowLeft.toFixed(2)}px"
+    >
       <IconButton
         icon={locked ? Lock : LockOpen}
         label={locked ? 'Viewports locked: click to unlock' : 'Lock viewports'}
         side="bottom"
-        reveal={locked ? 'Locked' : 'Unlocked'}
-        revealOpen={activeReveal === 'lock'}
+        morph={locked ? 'lock-closed' : 'lock-open'}
+        morphProgress={morphValues.lock}
+        morphExtra={rippleExtras.lock ?? 0}
+        {morphDir}
         data-reveal-key="lock"
         active={locked}
         onclick={() => session.toggleLocked()}
       />
       <IconButton
         icon={PanelRight}
-        reveal="Layers"
-        revealOpen={activeReveal === 'layers'}
+        morph="layers"
+        morphProgress={morphValues.layers}
+        morphExtra={rippleExtras.layers ?? 0}
+        {morphDir}
         data-reveal-key="layers"
         label="Layers"
         kbd="Ctrl L"
@@ -227,16 +409,20 @@
         label={saved === 'failed' ? 'Couldn’t save' : saved === 'ok' ? 'Saved' : 'Save'}
         side="bottom"
         active={saved === 'ok'}
-        reveal="Save"
-        revealOpen={activeReveal === 'save'}
+        morph={saved === 'ok' ? 'save-ok' : saved === 'failed' ? 'save-failed' : 'save'}
+        morphProgress={morphValues.save}
+        morphExtra={rippleExtras.save ?? 0}
+        {morphDir}
         data-reveal-key="save"
         onclick={openSaveMenu}
       />
       {#if desktop}
         <IconButton
           icon={ui.onTop ? PinOff : Pin}
-          reveal="On top"
-          revealOpen={activeReveal === 'onTop'}
+          morph={ui.onTop ? 'onTop-active' : 'onTop'}
+          morphProgress={morphValues.onTop}
+          morphExtra={rippleExtras.onTop ?? 0}
+          {morphDir}
           data-reveal-key="onTop"
           label={ui.onTop ? 'Stop keeping the window on top' : (ui.onTopNote ?? 'Keep the window on top')}
           kbd="A"
@@ -247,8 +433,10 @@
       {/if}
       <IconButton
         icon={Keyboard}
-        reveal="Shortcuts"
-        revealOpen={activeReveal === 'shortcuts'}
+        morph="shortcuts"
+        morphProgress={morphValues.shortcuts}
+        morphExtra={rippleExtras.shortcuts ?? 0}
+        {morphDir}
         data-reveal-key="shortcuts"
         label="Keyboard shortcuts"
         kbd="?"
@@ -261,8 +449,10 @@
         kbd="T"
         side="bottom"
         active={!!s?.isTheaterMode}
-        reveal="Theater"
-        revealOpen={activeReveal === 'theater'}
+        morph="theater"
+        morphProgress={morphValues.theater}
+        morphExtra={rippleExtras.theater ?? 0}
+        {morphDir}
         data-reveal-key="theater"
         onclick={() => s && session.setTheater(!s.isTheaterMode)}
       />
@@ -271,11 +461,32 @@
         label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
         kbd="F"
         side="bottom"
-        reveal="Fullscreen"
-        revealOpen={activeReveal === 'fullscreen'}
+        morph={fullscreen ? 'fullscreen-exit' : 'fullscreen'}
+        morphProgress={morphValues.fullscreen}
+        morphExtra={rippleExtras.fullscreen ?? 0}
+        {morphDir}
         data-reveal-key="fullscreen"
         onclick={() => void toggleFullscreen()}
       />
     </div>
   </div>
 </div>
+
+<style>
+  .reveal-glow {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 9999px;
+    pointer-events: none;
+    will-change: transform, opacity;
+    background: radial-gradient(
+      circle,
+      rgb(255 255 255 / 0.14) 0%,
+      rgb(255 255 255 / 0.06) 36%,
+      rgb(255 255 255 / 0.02) 58%,
+      transparent 72%
+    );
+    transition: opacity var(--duration-exit) var(--ease-morph);
+  }
+</style>

@@ -8,3 +8,6 @@ release
 
 # Made by `pnpm import`; package-lock.json is the lockfile that CI uses.
 pnpm-lock.yaml
+
+# Local Python environment for scripts/generate_morphs.py (Manim).
+.venv-manim

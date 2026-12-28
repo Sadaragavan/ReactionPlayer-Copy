@@ -3,11 +3,21 @@
    * The workhorse control: an icon with no visible label. The label is the
    * tooltip and the accessible name, so nothing is ever unexplained.
    * `active` paints the icon yellow — reserved for “on” states such as linked.
-   * `text` keeps a word beside the icon on wide windows; `reveal` names the word
-   * that fades in beside the icon while `revealOpen` keeps it open.
+   * `text` keeps a word beside the icon on wide windows; `morph` renders a
+   * prerendered Manim symbol-to-text morph scrubbed by `morphProgress` (0..1).
    */
   import type { HTMLButtonAttributes } from 'svelte/elements';
   import { tip, type TipSide } from '$lib/actions/tooltip';
+  import {
+    ICON_STROKE,
+    TOPBAR_MORPHS,
+    buttonWidthForProgress,
+    interpolatePairPath,
+    morphStyle,
+    pairProgress,
+    type MorphDirection,
+    type TopbarMorphId
+  } from '$lib/components/session/topbarMorph';
   import type { IconComponent } from '$lib/types';
 
   interface Props extends Omit<HTMLButtonAttributes, 'class'> {
@@ -21,67 +31,95 @@
     class?: string;
     /** Words shown beside the icon on wide windows. */
     text?: string;
-    /** Words that fade in beside the icon while `revealOpen` is set. */
-    reveal?: string;
-    /** Keeps the revealing button open; a toolbar can hand this from one button to the next for a crossfade. */
-    revealOpen?: boolean;
+    /** Prerendered Manim symbol-to-text morph id (replaces dual icon + text). */
+    morph?: TopbarMorphId;
+    /** Continuous morph progress from symbol (0) to text (1). */
+    morphProgress?: number;
+    /** Extra width (px) added by neighboring buttons' morph ripple. */
+    morphExtra?: number;
+    /** Wave direction: `1` sweeps left-to-right, `-1` sweeps right-to-left. */
+    morphDir?: MorphDirection;
   }
 
-  let { icon: Icon, label, kbd, side = 'top', active = false, size = 'md', stroke = 1.75, class: cls = '', text, reveal, revealOpen = false, ...rest }: Props = $props();
+  let { icon: Icon, label, kbd, side = 'top', active = false, size = 'md', stroke = 1.75, class: cls = '', text, morph, morphProgress = 0, morphExtra = 0, morphDir = 1, ...rest }: Props = $props();
 
-  // A revealing button is as wide as its icon until the name appears, so it has a minimum width, not a fixed one.
   const box = $derived(
-    reveal
-      ? { sm: 'h-8 min-w-8 px-2', md: 'h-10 min-w-10 px-[11px]', lg: 'h-12 min-w-12 px-[13px]' }[size]
+    morph
+      ? { sm: 'h-8', md: 'h-[40px]', lg: 'h-12' }[size]
       : { sm: 'size-8', md: 'size-10', lg: 'size-12' }[size]
   );
   const px = $derived({ sm: 16, md: 18, lg: 22 }[size]);
-  // A tooltip that only repeats the visible name adds nothing; one with a longer description or a key still does.
-  const tipText = $derived(reveal && label === reveal && !kbd ? '' : label);
+  const spec = $derived(morph ? TOPBAR_MORPHS[morph] : null);
+  const p = $derived(morphProgress <= 0 ? 0 : morphProgress >= 1 ? 1 : morphProgress);
+  const morphW = $derived(morph ? buttonWidthForProgress(morph, p) + Math.max(0, morphExtra) : 0);
+  const morphItems = $derived.by(() => {
+    if (!spec || p <= 0.001 || p >= 0.999) return [];
+    const total = spec.pairs.length;
+    return spec.pairs.map((pair, idx) => {
+      const localP = pairProgress(p, idx, total, morphDir);
+      return {
+        d: interpolatePairPath(pair, localP),
+        style: morphStyle(localP)
+      };
+    });
+  });
+  // A tooltip that only repeats the visible word adds nothing; one with a longer description or a key still does.
+  const tipText = $derived(spec && label === spec.label && !kbd ? '' : label);
 </script>
 
 <button
   type="button"
   aria-label={label}
   aria-pressed={active ? true : undefined}
-  data-reveal-open={reveal && revealOpen ? 'true' : undefined}
   use:tip={{ text: tipText, kbd, side }}
-  class="flex shrink-0 items-center justify-center {text ? 'gap-1.5 lg:w-auto lg:px-2.5' : ''} rounded-md transition-colors duration-150 hover:bg-hover active:bg-press disabled:pointer-events-none disabled:opacity-35 {box} {active
+  class="flex shrink-0 items-center justify-center {text ? 'gap-1.5 lg:w-auto lg:px-2.5' : ''} rounded-md transition-colors duration-150 {spec ? '' : 'hover:bg-hover'} active:bg-press disabled:pointer-events-none disabled:opacity-35 {box} {active
     ? 'text-accent'
     : 'text-fg-2 hover:text-fg'} {cls}"
+  class:morph-btn={!!spec}
+  style={spec ? `width:${morphW.toFixed(2)}px` : undefined}
   {...rest}
 >
-  <Icon size={px} strokeWidth={stroke} />
-  {#if text}<span class="text-[12.5px] whitespace-nowrap max-lg:hidden">{text}</span>{/if}
-  {#if reveal}<span class="reveal text-[12.5px] whitespace-nowrap" aria-hidden="true"><span>{reveal}</span></span>{/if}
+  {#if spec}
+    <svg
+      class="pointer-events-none shrink-0 overflow-visible"
+      width={spec.svgW}
+      height={spec.svgH}
+      viewBox="{-spec.svgW / 2} {-spec.svgH / 2} {spec.svgW} {spec.svgH}"
+      aria-hidden="true"
+    >
+      {#if p <= 0.001}
+        {#each spec.rest as d, i (i)}
+          <path {d} fill="none" stroke="currentColor" stroke-width={ICON_STROKE} stroke-linecap="round" stroke-linejoin="round" />
+        {/each}
+      {:else if p >= 0.999}
+        {#each spec.done as d, i (i)}
+          <path {d} fill="currentColor" fill-rule="evenodd" stroke="none" />
+        {/each}
+      {:else}
+        {#each morphItems as item, i (i)}
+          <path
+            d={item.d}
+            transform="translate(0 {item.style.liftY.toFixed(2)})"
+            fill="currentColor"
+            fill-opacity={item.style.fillOpacity.toFixed(3)}
+            fill-rule="evenodd"
+            stroke="currentColor"
+            stroke-opacity={item.style.strokeOpacity.toFixed(3)}
+            stroke-width={item.style.strokeWidth.toFixed(3)}
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        {/each}
+      {/if}
+    </svg>
+  {:else}
+    <Icon size={px} strokeWidth={stroke} class="shrink-0" />
+    {#if text}<span class="text-[12.5px] whitespace-nowrap max-lg:hidden">{text}</span>{/if}
+  {/if}
 </button>
 
 <style>
-  /* The name fades and lifts into place beside the icon while the button opens to make room.
-     Prerendered for the compositor (will-change) so the morph/lift transition stays cheap. */
-  .reveal {
-    display: grid;
-    grid-template-columns: 0fr;
-    opacity: 0;
-    transform: translateY(0.1875rem);
-    pointer-events: none;
-    will-change: opacity, transform;
-    transition:
-      grid-template-columns var(--duration-exit) var(--ease-exit),
-      opacity var(--duration-exit) var(--ease-morph),
-      transform var(--duration-exit) var(--ease-morph);
-  }
-  .reveal > span {
-    min-width: 0;
-    text-indent: 0.375rem;
-  }
-  button[data-reveal-open='true'] .reveal {
-    grid-template-columns: 1fr;
-    opacity: 1;
-    transform: none;
-    transition:
-      grid-template-columns var(--duration-enter) var(--ease-enter),
-      opacity var(--duration-enter) var(--ease-morph),
-      transform var(--duration-enter) var(--ease-morph);
+  .morph-btn {
+    padding: 0;
   }
 </style>

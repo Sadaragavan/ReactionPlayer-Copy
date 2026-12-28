@@ -127,7 +127,7 @@
     outline-color: var(--color-accent-line);
   }
   .layer[data-selected='true'] .frame {
-    outline: 1.5px dashed #fff;
+    outline: 1.5px dashed rgb(255 255 255 / 0.85);
   }
   .layer[data-selected='true'][data-role='source'] .frame {
     outline: 2px solid var(--color-accent);

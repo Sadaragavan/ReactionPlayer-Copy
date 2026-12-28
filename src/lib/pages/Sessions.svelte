@@ -30,6 +30,7 @@
   let query = $state('');
   let sort = $state<SortKey>('recent');
   let pendingDelete = $state<Session | null>(null);
+  let demoBusy = $state(false);
 
   const total = $derived(session.saved.length);
   const shown = $derived(session.saved.filter((s) => matchesQuery(s, query)).sort(sorter(sort)));
@@ -70,9 +71,17 @@
   }
 
   async function demo() {
-    await warmDemoClips();
-    session.create(demoSessionInput(settings.settings.defaultLayout, settings.playback.masterAudio, settings.playback.autoLink, settings.playback.muteOthers));
-    router.go('session');
+    if (demoBusy) return;
+    demoBusy = true;
+    try {
+      await warmDemoClips();
+      session.create(demoSessionInput(settings.settings.defaultLayout, settings.playback.masterAudio, settings.playback.autoLink, settings.playback.muteOthers));
+      router.go('session');
+    } catch {
+      ui.toast('Couldn’t load the demo clips.', 'error');
+    } finally {
+      demoBusy = false;
+    }
   }
 </script>
 
@@ -91,7 +100,7 @@
         A session saves itself the moment you start it, along with where you stopped.
         {#snippet actions()}
           <Button variant="primary" icon={Clapperboard} onclick={() => (ui.newSessionOpen = true)}>New session</Button>
-          <Button variant="secondary" icon={Sparkles} onclick={demo}>Try the demo</Button>
+          <Button variant="secondary" icon={Sparkles} onclick={demo} aria-busy={demoBusy} disabled={demoBusy}>{demoBusy ? 'Loading…' : 'Try the demo'}</Button>
         {/snippet}
       </EmptyState>
     </div>

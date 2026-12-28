@@ -66,6 +66,9 @@ clipboard, fullscreen, layer order and locking, restart and missing-file handlin
 
 ## Known gaps
 
+- On Wayland with an AMD chip (CachyOS), Chromium prints `'--ozone-platform=wayland' is not compatible with Vulkan` and
+  `Cannot create bo with format=(Y_UV, 420, 8unorm, ExtSamplerOn)`. They appeared before and after the decoding-flag
+  changes and the reaction plays, so they are believed harmless. The cause is unconfirmed.
 - A conversion has no cancel button: quitting the app stops it. Copies are larger than the HEVC original.
 - No HLS or DASH.
 - `src/assets/fonts/` has no license file for Archivo.

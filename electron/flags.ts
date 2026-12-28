@@ -32,8 +32,9 @@ export function chromiumSwitches(platform: string, env: Record<string, string | 
   if (features.length) switches.push(['enable-features', features.join(',')]);
   // Without this Chromium leaves `video.audioTracks` undefined, so a file with several audio tracks looks like it has one.
   switches.push(['enable-blink-features', 'AudioVideoTracks']);
-  // Chromium prints its internal errors to the terminal (a denied screen capture from the eyedropper, say). They are harmless
-  // noise for a player; set RP_DEBUG=1 to see them again.
+  // Chromium prints internal errors to the terminal (a denied screen capture from the eyedropper, say), harmless noise for a
+  // player. Added this late, the switch cannot silence the errors the main process prints itself: only `--log-level=3` on
+  // the real command line does that. RP_DEBUG=1 leaves the switch out.
   if (!env['RP_DEBUG']) switches.push(['log-level', '3']);
   if (platform === 'win32') {
     // The eyedropper reads the screen through Windows Graphics Capture, which some systems refuse; the older capture path always works.

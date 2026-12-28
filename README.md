@@ -124,7 +124,9 @@ Sessions, presets, settings, thumbnails and the wallpaper are plain files here (
 - **Playback stutters.** Check **Preferences → Video decoding**. On Linux, install a VA-API driver (AMD's comes with
   `mesa`; Intel needs `intel-media-driver`, NVIDIA `libva-nvidia-driver`) and check it with `vainfo`.
 - **Keep on top does nothing on Wayland.** The compositor decides. In Hyprland, use `hyprctl dispatch pin`.
-- **Chromium errors are hidden.** Start with `RP_DEBUG=1` to see them.
+- **`ERROR:` lines in the terminal** (`ERROR:ui/ozone/...`, `ERROR:dbus/...`). Chromium's own noise, harmless when your
+  videos play. Hide it with `--log-level=3` on the command line: `pnpm run dev -- --log-level=3`, or
+  `reaction-player --log-level=3`.
 
 ## In a browser
 

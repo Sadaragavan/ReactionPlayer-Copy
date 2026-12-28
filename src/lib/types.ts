@@ -278,6 +278,12 @@ export interface AppSettings {
   wallpaperClear: boolean;
   /** Layout a new session starts in. */
   defaultLayout: Exclude<LayoutType, 'custom'>;
+  /** Default folder opened when choosing videos on desktop; null remembers nothing and asks every time. */
+  defaultFolder: string | null;
+  /** Canvas shape a new session starts with when no preset overrides it. */
+  defaultCanvasAspect: CanvasAspect;
+  /** Optional preset pre-selected for new sessions; null falls back to `defaultLayout`. */
+  defaultPresetId: string | null;
   playback: PlaybackPrefs;
   /** Where the colors come from: the classic black and yellow, the wallpaper, or colors picked by hand. */
   themeSource: ThemeSource;

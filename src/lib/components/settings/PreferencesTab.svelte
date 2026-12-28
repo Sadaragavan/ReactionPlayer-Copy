@@ -4,7 +4,7 @@
    * app keeps on this computer. Every control writes straight through to `settings`, so there
    * is no Save button; the player reads the same values live.
    */
-  import { FolderOpen, Keyboard, RotateCcw, Trash } from '@lucide/svelte';
+  import { FolderOpen, Keyboard, RotateCcw, Trash, X } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import Modal from '$lib/components/ui/Modal.svelte';
@@ -12,14 +12,16 @@
   import Segmented from '$lib/components/ui/Segmented.svelte';
   import Slider from '$lib/components/ui/Slider.svelte';
   import Switch from '$lib/components/ui/Switch.svelte';
+  import { CANVAS_ASPECTS } from '$lib/constants';
   import { setKeepOnTop } from '$lib/engine/appActions';
   import { playback as playbackEngine } from '$lib/engine/playback.svelte';
   import { desktop } from '$lib/platform';
   import { clearAllLocalData } from '$lib/stores/persistence';
+  import { presets } from '$lib/stores/presets.svelte';
   import { session } from '$lib/stores/session.svelte';
   import { settings } from '$lib/stores/settings.svelte';
   import { ui } from '$lib/stores/ui.svelte';
-  import type { HardwareAcceleration, LayoutType, MasterAudioPolicy } from '$lib/types';
+  import type { CanvasAspect, HardwareAcceleration, LayoutType, MasterAudioPolicy } from '$lib/types';
   import SettingRow from './SettingRow.svelte';
   import Section from './Section.svelte';
 
@@ -76,6 +78,11 @@
   ];
 
   let confirm = $state<'reset' | 'wipe' | null>(null);
+
+  async function pickDefaultFolder() {
+    const picked = await desktop?.pickFolder(settings.settings.defaultFolder ?? undefined);
+    if (picked) settings.setDefaultFolder(picked);
+  }
 
   function reset() {
     confirm = null;
@@ -156,15 +163,69 @@
   {/if}
 </Section>
 
-<Section title="Playback" intro="How sessions start and play.">
-  <SettingRow title="Start linked" hint="One shared timeline for every video. Unlink to line each one up separately.">
-    <Switch label="Start new sessions linked" checked={p.autoLink} onchange={(v) => settings.patchPlayback({ autoLink: v })} />
-  </SettingRow>
+<Section title="New session" intro="Default choices when starting a new session.">
+  {#if desktop}
+    <SettingRow title="Default video folder" hint="Folder opened when choosing videos in New session, similar to a browser’s download location.">
+      <div class="flex max-w-full min-w-0 items-center gap-2">
+        <span class="max-w-52 truncate text-[12.5px] text-fg-2" title={settings.settings.defaultFolder ?? 'Ask every time'}>
+          {settings.settings.defaultFolder ?? 'Ask every time'}
+        </span>
+        <Button size="sm" variant="secondary" icon={FolderOpen} onclick={() => void pickDefaultFolder()}>Choose</Button>
+        {#if settings.settings.defaultFolder}
+          <Button size="sm" variant="ghost" icon={X} aria-label="Clear default video folder" onclick={() => settings.setDefaultFolder(null)}>Clear</Button>
+        {/if}
+      </div>
+    </SettingRow>
+  {/if}
 
-  <SettingRow title="Layout" hint="How the viewports are arranged when you start a new session.">
+  <SettingRow title="Default layout" hint="How the viewports are arranged unless a preset is selected.">
     <Segmented label="Default layout" options={LAYOUTS} value={settings.settings.defaultLayout} onchange={(v) => settings.setDefaultLayout(v)} />
   </SettingRow>
 
+  <SettingRow title="Default preset" hint="Optional preset pre-selected when it matches the session’s video count.">
+    <select
+      class="input h-8 w-48 text-[12.5px]"
+      aria-label="Default preset"
+      value={settings.settings.defaultPresetId ?? ''}
+      onchange={(e) => settings.setDefaultPresetId(e.currentTarget.value || null)}
+    >
+      <option value="">None (use layout)</option>
+      {#if presets.builtIn.length}
+        <optgroup label="Standard">
+          {#each presets.builtIn as preset (preset.id)}
+            <option value={preset.id}>{preset.name}</option>
+          {/each}
+        </optgroup>
+      {/if}
+      {#if presets.custom.length}
+        <optgroup label="Yours">
+          {#each presets.custom as preset (preset.id)}
+            <option value={preset.id}>{preset.name}</option>
+          {/each}
+        </optgroup>
+      {/if}
+    </select>
+  </SettingRow>
+
+  <SettingRow title="Canvas shape" hint="Starting shape of the black canvas when no preset overrides it.">
+    <select
+      class="input h-8 w-48 text-[12.5px]"
+      aria-label="Default canvas shape"
+      value={settings.settings.defaultCanvasAspect}
+      onchange={(e) => settings.setDefaultCanvasAspect(e.currentTarget.value as CanvasAspect)}
+    >
+      {#each CANVAS_ASPECTS as a (a.value)}
+        <option value={a.value}>{a.label}</option>
+      {/each}
+    </select>
+  </SettingRow>
+
+  <SettingRow title="Start linked" hint="One shared timeline for every video. Unlink to line each one up separately.">
+    <Switch label="Start new sessions linked" checked={p.autoLink} onchange={(v) => settings.patchPlayback({ autoLink: v })} />
+  </SettingRow>
+</Section>
+
+<Section title="Playback" intro="How sessions play.">
   <SettingRow title="Loop" hint="Start over when the shared timeline reaches its end.">
     <Switch label="Loop" checked={p.loop} onchange={(v) => settings.patchPlayback({ loop: v })} />
   </SettingRow>

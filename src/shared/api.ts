@@ -105,7 +105,9 @@ export interface ElectronAPI {
 
   /* ── files and dialogs ── */
   /** Native “open video” dialog. Empty when dismissed. */
-  pickVideos(multiple: boolean): Promise<PickedPath[]>;
+  pickVideos(multiple: boolean, defaultPath?: string): Promise<PickedPath[]>;
+  /** Native “choose folder” dialog. Null when dismissed. */
+  pickFolder(defaultPath?: string): Promise<string | null>;
   /** Absolute path of a dropped `File` (`webUtils.getPathForFile`), or '' when it is not on disk. */
   pathForFile(file: File): string;
   /** Size and modification time of a file, or null when it no longer exists. */

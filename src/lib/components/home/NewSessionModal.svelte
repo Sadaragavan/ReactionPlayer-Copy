@@ -13,6 +13,7 @@
   import { probeVideo } from '$lib/engine/probe';
   import { defaultSessionName, roleForIndex, ROLE_LABEL, type NewVideoInput } from '$lib/engine/sessionFactory';
   import { router } from '$lib/stores/router.svelte';
+  import { presets } from '$lib/stores/presets.svelte';
   import { session } from '$lib/stores/session.svelte';
   import { settings } from '$lib/stores/settings.svelte';
   import { ui } from '$lib/stores/ui.svelte';
@@ -55,11 +56,12 @@
       extras = 0;
       const wanted = ui.newSessionPreset;
       ui.newSessionPreset = null;
-      preset = wanted;
+      const fallbackPreset = settings.settings.defaultPresetId ? (presets.byId(settings.settings.defaultPresetId) ?? null) : null;
+      preset = wanted ?? fallbackPreset;
       name = '';
       linked = settings.playback.autoLink;
       layout = settings.settings.defaultLayout;
-      canvas = wanted?.canvasAspect ?? '16:9';
+      canvas = preset?.canvasAspect ?? settings.settings.defaultCanvasAspect;
       const dropped = ui.newSessionFiles;
       ui.newSessionFiles = [];
       dropped.slice(0, maxVideos).forEach((f, i) => void setFile(i, f));
@@ -103,8 +105,16 @@
   }
 
   async function choose(i: number, list: 'main' | 'more' = 'main') {
-    const [picked] = await pickVideoFiles(false);
+    const [picked] = await pickVideoFiles(false, settings.settings.defaultFolder ?? undefined);
     if (picked) await setFile(i, picked, list);
+  }
+
+  function goToLayout() {
+    if (preset && (preset.slots.length > filled.length || (preset.builtIn && preset.slots.length !== filled.length))) {
+      preset = null;
+      canvas = settings.settings.defaultCanvasAspect;
+    }
+    step = 2;
   }
 
   function addSource() {
@@ -203,7 +213,7 @@
 
   {#snippet footer()}
     {#if step === 1}
-      <Button variant="primary" disabled={!ready} onclick={() => (step = 2)}>
+      <Button variant="primary" disabled={!ready} onclick={goToLayout}>
         Next<ArrowRight size={16} strokeWidth={1.9} />
       </Button>
     {:else}

@@ -56,12 +56,6 @@ function pip(n: number, corner: 'br' | 'bl' = 'br'): Rect[] {
   return rects.slice(0, n);
 }
 
-/** Source fills the canvas; the reaction is the inset (slot order is still source, reaction). */
-function reactionPip(corner: 'br' | 'bl'): Rect[] {
-  const [inset] = pip(2, corner);
-  return [{ x: 0, y: 0, w: 1, h: 1 }, inset];
-}
-
 export function buildLayout(type: LayoutType, count: number, corner: 'br' | 'bl' = 'br'): LayerTransform[] {
   const n = Math.min(4, Math.max(2, count));
   const rects = type === 'grid' ? grid(n) : type === 'pip' ? pip(n, corner) : split(n);
@@ -101,20 +95,58 @@ function builtIn(id: string, name: string, layoutType: LayoutType, rects: Rect[]
   };
 }
 
+/** Compact 16:9-proportioned corner inset with breathing room from the canvas edge. */
+function cornerInset(corner: 'tl' | 'tr' | 'bl' | 'br', w = 0.26, h = 0.26, m = 0.025): Rect {
+  const right = corner === 'tr' || corner === 'br';
+  const bottom = corner === 'bl' || corner === 'br';
+  return {
+    x: right ? 1 - w - m : m,
+    y: bottom ? 1 - h - m : m,
+    w,
+    h
+  };
+}
+
+/** Source fills the canvas; the reaction sits in a corner above it. */
+function camCorner(corner: 'tl' | 'tr' | 'bl' | 'br'): Rect[] {
+  return [{ x: 0, y: 0, w: 1, h: 1 }, cornerInset(corner)];
+}
+
+/** Reaction fills the canvas; the source sits in a corner above it. */
+function sourceCorner(corner: 'tl' | 'tr' | 'bl' | 'br'): Rect[] {
+  return [cornerInset(corner), { x: 0, y: 0, w: 1, h: 1 }];
+}
+
 export function builtInPresets(): Preset[] {
   return [
-    builtIn('side', 'Side by side', 'split', split(2)),
-    builtIn('stack', 'Stacked', 'grid', grid(2)),
-    builtIn('pip-br', 'Source in the corner, bottom right', 'pip', pip(2, 'br')),
-    builtIn('pip-bl', 'Source in the corner, bottom left', 'pip', pip(2, 'bl')),
-    // The other way round: the source fills the canvas and the reaction sits on top of it.
-    builtIn('rx-br', 'Reaction in the corner, bottom right', 'pip', reactionPip('br'), [0, 1]),
-    builtIn('rx-bl', 'Reaction in the corner, bottom left', 'pip', reactionPip('bl'), [0, 1]),
-    builtIn('wide', 'Source wide, reaction narrow', 'custom', [
-      { x: 0, y: 0, w: 0.7, h: 1 },
-      { x: 0.7, y: 0, w: 0.3, h: 1 }
+    builtIn('rx-br', 'Cam bottom right', 'pip', camCorner('br'), [0, 1]),
+    builtIn('rx-bl', 'Cam bottom left', 'pip', camCorner('bl'), [0, 1]),
+    builtIn('rx-tr', 'Cam top right', 'pip', camCorner('tr'), [0, 1]),
+    builtIn('rx-tl', 'Cam top left', 'pip', camCorner('tl'), [0, 1]),
+    builtIn('pip-br', 'Source bottom right', 'pip', sourceCorner('br')),
+    builtIn('pip-bl', 'Source bottom left', 'pip', sourceCorner('bl')),
+    builtIn('cinema', 'Focus 65/35', 'custom', [
+      { x: 0, y: 0, w: 0.65, h: 1 },
+      { x: 0.65, y: 0, w: 0.35, h: 1 }
     ]),
-    builtIn('three', 'Source plus two', 'split', split(3)),
-    builtIn('quad', 'Four-up grid', 'grid', grid(4))
+    builtIn('rx-lead', 'Reaction lead', 'custom', [
+      { x: 0.65, y: 0, w: 0.35, h: 1 },
+      { x: 0, y: 0, w: 0.65, h: 1 }
+    ]),
+    builtIn('shelf', 'Cinema stack', 'custom', [
+      { x: 0, y: 0, w: 1, h: 0.72 },
+      { x: 0.22, y: 0.72, w: 0.56, h: 0.28 }
+    ]),
+    builtIn('trio-stage', 'Wide stage trio', 'custom', [
+      { x: 0, y: 0, w: 1, h: 0.64 },
+      { x: 0, y: 0.64, w: 0.5, h: 0.36 },
+      { x: 0.5, y: 0.64, w: 0.5, h: 0.36 }
+    ]),
+    builtIn('trio-rail', 'Sidebar trio', 'custom', [
+      { x: 0, y: 0, w: 0.68, h: 1 },
+      { x: 0.68, y: 0, w: 0.32, h: 0.5 },
+      { x: 0.68, y: 0.5, w: 0.32, h: 0.5 }
+    ]),
+    builtIn('quad', 'Quad grid', 'grid', grid(4))
   ];
 }

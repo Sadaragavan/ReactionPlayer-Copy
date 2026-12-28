@@ -61,8 +61,8 @@ export function releasePickedUrl(p: PickedFile, url: string): void {
 }
 
 /** Native dialog on desktop; the File System Access picker or a plain `<input>` in the browser. */
-export async function pickVideoFiles(multiple = false): Promise<PickedFile[]> {
-  if (desktop) return desktop.pickVideos(multiple);
+export async function pickVideoFiles(multiple = false, defaultPath?: string): Promise<PickedFile[]> {
+  if (desktop) return desktop.pickVideos(multiple, defaultPath);
 
   const w = window as PickerWindow;
   if (typeof w.showOpenFilePicker === 'function') {

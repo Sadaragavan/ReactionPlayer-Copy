@@ -189,10 +189,12 @@ function registerIpc(): void {
   });
   handle('rp:ontop:get', () => win?.isAlwaysOnTop() ?? false);
 
-  handle('rp:pick-videos', async (_e, multiple: boolean): Promise<PickedPath[]> => {
+  handle('rp:pick-videos', async (_e, multiple: boolean, defaultPath?: string): Promise<PickedPath[]> => {
     if (!win) return [];
+    const safeDefault = typeof defaultPath === 'string' && defaultPath.length <= 4096 ? defaultPath : undefined;
     const res = await dialog.showOpenDialog(win, {
       title: 'Choose a video',
+      defaultPath: safeDefault,
       properties: multiple ? ['openFile', 'multiSelections'] : ['openFile'],
       filters: [{ name: 'Video', extensions: [...VIDEO_EXTENSIONS] }]
     });
@@ -206,6 +208,17 @@ function registerIpc(): void {
       }
     }
     return out;
+  });
+
+  handle('rp:pick-folder', async (_e, defaultPath?: string): Promise<string | null> => {
+    if (!win) return null;
+    const safeDefault = typeof defaultPath === 'string' && defaultPath.length <= 4096 ? defaultPath : undefined;
+    const res = await dialog.showOpenDialog(win, {
+      title: 'Choose default video folder',
+      defaultPath: safeDefault,
+      properties: ['openDirectory']
+    });
+    return res.canceled ? null : (res.filePaths[0] ?? null);
   });
 
   handle('rp:stat', async (_e, path: string) => {

@@ -26,7 +26,8 @@ const api: ElectronAPI = {
   setAlwaysOnTop: (on) => invoke('rp:ontop:set', on),
   isAlwaysOnTop: () => invoke('rp:ontop:get'),
 
-  pickVideos: (multiple) => invoke('rp:pick-videos', multiple),
+  pickVideos: (multiple, defaultPath) => invoke('rp:pick-videos', multiple, defaultPath),
+  pickFolder: (defaultPath) => invoke('rp:pick-folder', defaultPath),
   pathForFile(file) {
     try {
       return webUtils.getPathForFile(file);

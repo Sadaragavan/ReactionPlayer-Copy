@@ -65,6 +65,24 @@ class SettingsStore {
     this.#persist();
   }
 
+  /** Default folder opened when picking videos on desktop; null lets the OS dialog decide. */
+  setDefaultFolder(folder: string | null): void {
+    this.settings.defaultFolder = folder?.trim() || null;
+    this.#persist();
+  }
+
+  /** Default canvas shape for new sessions when no preset sets one. */
+  setDefaultCanvasAspect(aspect: AppSettings['defaultCanvasAspect']): void {
+    this.settings.defaultCanvasAspect = aspect;
+    this.#persist();
+  }
+
+  /** Optional preset pre-selected when starting a new session. */
+  setDefaultPresetId(id: string | null): void {
+    this.settings.defaultPresetId = id || null;
+    this.#persist();
+  }
+
   async setWallpaper(wallpaper: Wallpaper | null): Promise<void> {
     if (!wallpaper) {
       this.settings.wallpaper = null;

@@ -1,9 +1,10 @@
 <script lang="ts">
   /**
-   * Step 2 of New Session: how the layers start out, the shape of the black
-   * canvas, and whether the timelines are linked. Picking a preset instead of a
-   * layout locks the viewports where the preset puts them.
+   * Step 2 of New Session: the three primary layouts, a collapsible horizontally
+   * scrollable strip of presets with hover-revealing names, canvas shape, and
+   * timeline linking. Picking a preset locks the viewports where it puts them.
    */
+  import { ChevronDown } from '@lucide/svelte';
   import { CANVAS_ASPECTS } from '$lib/constants';
   import { buildLayout } from '$lib/engine/layouts';
   import { presets } from '$lib/stores/presets.svelte';
@@ -43,6 +44,7 @@
   ]);
   const shapes = CANVAS_ASPECTS.map((a) => ({ value: a.value, label: a.value === 'fill' ? 'Fill' : a.value }));
   const choices = $derived(presets.forCount(count).filter((p) => p.slots.length === count || !p.builtIn));
+  let presetsOpen = $state(false);
 </script>
 
 <div class="space-y-6">
@@ -66,28 +68,61 @@
     </div>
 
     {#if choices.length}
-      <p class="mt-5 mb-2 text-[12.5px] text-fg-3">Or start from a preset. Its viewports begin locked.</p>
-      <div class="flex gap-3 overflow-x-auto pb-1">
-        {#each choices as p (p.id)}
-          {@const on = preset?.id === p.id}
-          <button
-            type="button"
-            aria-pressed={on}
-            class="w-36 shrink-0 border p-2 text-left transition-colors {on ? 'border-accent' : 'border-line hover:border-fg-3'}"
-            onclick={() => {
-              preset = on ? null : p;
-              // A preset only lines up on the canvas shape it was made on.
-              if (!on && p.canvasAspect) canvas = p.canvasAspect;
-            }}
-          >
-            {#if p.thumbnail}
-              <img src={p.thumbnail} alt="" class="w-full border border-line" style="aspect-ratio:{ratio}" />
-            {:else}
-              <LayoutPreview slots={p.slots} {ratio} />
+      <div class="mt-4">
+        <button
+          type="button"
+          aria-expanded={presetsOpen}
+          class="flex w-full items-center justify-between gap-3 border border-line px-3 py-2 text-left text-[13px] text-fg-2 transition-colors hover:border-fg-3 hover:text-fg"
+          onclick={() => (presetsOpen = !presetsOpen)}
+        >
+          <span class="flex min-w-0 items-center gap-2">
+            <span>Presets</span>
+            <span class="num text-[12px] text-fg-3">{choices.length}</span>
+            {#if preset}
+              <span class="truncate text-[12px] text-accent">{preset.name}</span>
             {/if}
-            <span class="mt-1.5 block truncate text-[12.5px] {on ? 'text-fg' : 'text-fg-2'}">{p.name}</span>
-          </button>
-        {/each}
+          </span>
+          <ChevronDown
+            size={15}
+            strokeWidth={1.8}
+            class="shrink-0 text-fg-3 transition-transform duration-150 {presetsOpen ? 'rotate-180' : ''}"
+          />
+        </button>
+
+        {#if presetsOpen}
+          <div class="mt-2.5">
+            <p class="mb-2 text-[12px] text-fg-3">Viewports from a preset begin locked.</p>
+            <div class="flex gap-2.5 overflow-x-auto pb-1.5">
+              {#each choices as p (p.id)}
+                {@const on = preset?.id === p.id}
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={p.name}
+                  title={p.name}
+                  class="preset-tile relative w-40 shrink-0 overflow-hidden border bg-black text-left transition-colors {on ? 'border-accent' : 'border-line hover:border-fg-3'}"
+                  onclick={() => {
+                    preset = on ? null : p;
+                    // A preset only lines up on the canvas shape it was made on.
+                    if (!on && p.canvasAspect) canvas = p.canvasAspect;
+                  }}
+                >
+                  {#if p.thumbnail}
+                    <img src={p.thumbnail} alt="" class="block w-full object-contain" style="aspect-ratio:{ratio}" draggable="false" />
+                  {:else}
+                    <LayoutPreview slots={p.slots} {ratio} class="border-0" />
+                  {/if}
+                  <span
+                    class="tile-caption pointer-events-none absolute inset-x-0 bottom-0 truncate border-t border-line bg-black/90 px-2 py-1 text-[12px] {on ? 'text-accent' : 'text-fg'}"
+                    aria-hidden="true"
+                  >
+                    {p.name}
+                  </span>
+                </button>
+              {/each}
+            </div>
+          </div>
+        {/if}
       </div>
     {/if}
   </section>
@@ -112,3 +147,22 @@
     </label>
   </section>
 </div>
+
+<style>
+  .tile-caption {
+    opacity: 0;
+    transform: translateY(4px);
+    transition:
+      opacity var(--duration-exit) var(--ease-exit),
+      transform var(--duration-exit) var(--ease-exit);
+  }
+  .preset-tile:hover .tile-caption,
+  .preset-tile:focus-visible .tile-caption,
+  .preset-tile[aria-pressed='true'] .tile-caption {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity var(--duration-enter) var(--ease-enter),
+      transform var(--duration-enter) var(--ease-enter);
+  }
+</style>

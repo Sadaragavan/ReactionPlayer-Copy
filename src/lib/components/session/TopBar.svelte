@@ -82,6 +82,7 @@
     };
   });
   const rippleExtras = $derived(rowMetrics.extras);
+  const glowVars = $derived(revealKeys.map((k) => `--g-${k}:${morphValues[k].toFixed(3)}`).join(';'));
   const rowLeft = $derived(rowMetrics.left);
   let rowEl: HTMLElement | null = $state(null);
   let barEl: HTMLElement | null = $state(null);
@@ -377,7 +378,7 @@
     </div>
     <div
       class="reveal-row absolute inset-y-0 z-10 flex items-center [&>button]:h-[40px]"
-      style="left:{rowLeft.toFixed(2)}px"
+      style="left:{rowLeft.toFixed(2)}px;{glowVars}"
     >
       <IconButton
         icon={locked ? Lock : LockOpen}
@@ -482,21 +483,26 @@
     will-change: transform, opacity;
     background: radial-gradient(
       circle,
-      color-mix(in srgb, var(--color-accent) 22%, transparent) 0%,
-      color-mix(in srgb, var(--color-accent) 9%, transparent) 36%,
-      color-mix(in srgb, var(--color-accent) 3%, transparent) 58%,
+      rgb(255 255 255 / 0.14) 0%,
+      rgb(255 255 255 / 0.06) 36%,
+      rgb(255 255 255 / 0.02) 58%,
       transparent 72%
     );
     transition: opacity var(--duration-exit) var(--ease-morph);
   }
 
-  /* Each control's icon glows in the accent colour on hover, on keyboard focus, and while its state is on. */
+  /* Each control's icon glows in the accent colour as its name reveals (pointer position, keyboard focus) and while its state is on.
+     :hover would miss it, because the reveal follows where the pointer is along the row, not which button it is over. */
+  .reveal-row :global([data-reveal-key='lock']) { --g: var(--g-lock); }
+  .reveal-row :global([data-reveal-key='layers']) { --g: var(--g-layers); }
+  .reveal-row :global([data-reveal-key='save']) { --g: var(--g-save); }
+  .reveal-row :global([data-reveal-key='onTop']) { --g: var(--g-onTop); }
+  .reveal-row :global([data-reveal-key='shortcuts']) { --g: var(--g-shortcuts); }
+  .reveal-row :global([data-reveal-key='theater']) { --g: var(--g-theater); }
+  .reveal-row :global([data-reveal-key='fullscreen']) { --g: var(--g-fullscreen); }
+  .reveal-row :global(button[aria-pressed='true']) { --on: 1; }
   .reveal-row :global(button svg) {
-    transition: filter var(--duration-exit) var(--ease-morph);
-  }
-  .reveal-row :global(button:hover svg),
-  .reveal-row :global(button:focus-visible svg),
-  .reveal-row :global(button[aria-pressed='true'] svg) {
-    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--color-accent) 65%, transparent));
+    --k: max(var(--g, 0), var(--on, 0));
+    filter: drop-shadow(0 0 calc(var(--k) * 5px) color-mix(in srgb, var(--color-accent) calc(var(--k) * 65%), transparent));
   }
 </style>

@@ -135,7 +135,6 @@
       onclick={() => session.toggleLocked()}
     />
     <IconButton icon={PanelRight} reveal="Layers" label="Layers" kbd="Ctrl L" side="bottom" active={panelOpen} onclick={ontogglepanel} />
-    <span class="mx-1 h-5 w-px bg-line"></span>
     <IconButton
       icon={saved === 'ok' ? Check : saved === 'failed' ? TriangleAlert : Save}
       label={saved === 'failed' ? 'Couldn’t save' : saved === 'ok' ? 'Saved' : 'Save'}

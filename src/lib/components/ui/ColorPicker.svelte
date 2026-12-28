@@ -56,7 +56,7 @@
       <input type="color" class="absolute inset-0 size-full cursor-pointer opacity-0" aria-label="{label}: open the color picker" {value} oninput={(e) => commit(e.currentTarget.value)} />
     </span>
     <input
-      class="input h-9 w-28 font-mono text-[13px] uppercase {valid ? '' : 'border-danger'}"
+      class="input h-9 w-28 text-[13px] {valid ? '' : 'border-danger'}"
       aria-label="{label}: hex color"
       spellcheck="false"
       maxlength="7"

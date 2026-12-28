@@ -67,7 +67,7 @@
     cursor: pointer;
   }
   .slider.plain {
-    --c: #fff;
+    --c: var(--color-fg);
   }
   .slider:disabled {
     opacity: 0.4;

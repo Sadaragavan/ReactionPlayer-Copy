@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
    * The top HUD bar, glued to the window edge with no gap. Home keeps its word on wide
-   * windows, the buttons on the right slide their names out beside their icons, and the
-   * session's name turns into a field on double-click.
+   * windows, the buttons on the right slide their names out beside their icons around a
+   * fixed row centre, and the session's name turns into a field on double-click.
    * It fades with the rest of the HUD (see hud.svelte.ts) and, in theater mode,
    * floats over the picture instead of pushing it down.
    */
@@ -31,6 +31,8 @@
 
   const s = $derived(session.current);
   const locked = $derived(session.isLocked);
+  // Keep in step with the top-right controls below: the two groups must have the same count.
+  const controlSlots = $derived(Array.from({ length: desktop ? 7 : 6 }, (_, i) => i));
   let fullscreen = $state(false);
   let editing = $state(false);
   let draft = $state('');
@@ -87,7 +89,7 @@
 </script>
 
 <div
-  class="hud-bar absolute inset-x-0 top-0 z-40 flex items-center gap-0.5 border-b border-line pr-4 pl-1.5 {overlay ? 'bg-black/90' : 'bg-black'}"
+  class="hud-bar absolute inset-x-0 top-0 z-40 flex items-center gap-0.5 border-b border-line pr-12 pl-1.5 {overlay ? 'bg-black/90' : 'bg-black'}"
   style="height:{TOP_H}px"
   data-show={visible}
   data-edge="top"
@@ -125,44 +127,52 @@
 
   <span class="min-w-0 flex-1"></span>
 
-  <div class="flex shrink-0 items-center gap-2.5 [&>button]:h-[40px] [&>button]:min-w-[40px]">
-    <IconButton
-      icon={locked ? Lock : LockOpen}
-      label={locked ? 'Viewports locked: click to unlock' : 'Lock viewports'}
-      side="bottom"
-      reveal={locked ? 'Locked' : 'Unlocked'}
-      active={locked}
-      onclick={() => session.toggleLocked()}
-    />
-    <IconButton icon={PanelRight} reveal="Layers" label="Layers" kbd="Ctrl L" side="bottom" active={panelOpen} onclick={ontogglepanel} />
-    <IconButton
-      icon={saved === 'ok' ? Check : saved === 'failed' ? TriangleAlert : Save}
-      label={saved === 'failed' ? 'Couldn’t save' : saved === 'ok' ? 'Saved' : 'Save'}
-      side="bottom"
-      active={saved === 'ok'}
-      reveal="Save"
-      onclick={openSaveMenu}
-    />
-    {#if desktop}
-      <IconButton icon={ui.onTop ? PinOff : Pin} reveal="On top" label={ui.onTop ? 'Stop keeping the window on top' : (ui.onTopNote ?? 'Keep the window on top')} kbd="A" side="bottom" active={ui.onTop} onclick={() => void setKeepOnTop(!ui.onTop)} />
-    {/if}
-    <IconButton icon={Keyboard} reveal="Shortcuts" label="Keyboard shortcuts" kbd="?" side="bottom" onclick={() => (ui.shortcutsOpen = true)} />
-    <IconButton
-      icon={RectangleHorizontal}
-      label={s?.isTheaterMode ? 'Leave theater mode' : 'Theater mode'}
-      kbd="T"
-      side="bottom"
-      active={!!s?.isTheaterMode}
-      reveal="Theater"
-      onclick={() => s && session.setTheater(!s.isTheaterMode)}
-    />
-    <IconButton
-      icon={fullscreen ? Minimize : Maximize}
-      label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-      kbd="F"
-      side="bottom"
-      reveal="Fullscreen"
-      onclick={() => void toggleFullscreen()}
-    />
+  <div class="relative shrink-0">
+    <!-- Holds the row at its resting width so a revealed name grows out to both sides. -->
+    <div class="invisible flex items-center gap-2.5" aria-hidden="true">
+      {#each controlSlots as slot (slot)}
+        <span class="h-[40px] w-[40px]"></span>
+      {/each}
+    </div>
+    <div class="absolute inset-0 flex items-center justify-center gap-2.5 [&>button]:h-[40px] [&>button]:min-w-[40px]">
+      <IconButton
+        icon={locked ? Lock : LockOpen}
+        label={locked ? 'Viewports locked: click to unlock' : 'Lock viewports'}
+        side="bottom"
+        reveal={locked ? 'Locked' : 'Unlocked'}
+        active={locked}
+        onclick={() => session.toggleLocked()}
+      />
+      <IconButton icon={PanelRight} reveal="Layers" label="Layers" kbd="Ctrl L" side="bottom" active={panelOpen} onclick={ontogglepanel} />
+      <IconButton
+        icon={saved === 'ok' ? Check : saved === 'failed' ? TriangleAlert : Save}
+        label={saved === 'failed' ? 'Couldn’t save' : saved === 'ok' ? 'Saved' : 'Save'}
+        side="bottom"
+        active={saved === 'ok'}
+        reveal="Save"
+        onclick={openSaveMenu}
+      />
+      {#if desktop}
+        <IconButton icon={ui.onTop ? PinOff : Pin} reveal="On top" label={ui.onTop ? 'Stop keeping the window on top' : (ui.onTopNote ?? 'Keep the window on top')} kbd="A" side="bottom" active={ui.onTop} onclick={() => void setKeepOnTop(!ui.onTop)} />
+      {/if}
+      <IconButton icon={Keyboard} reveal="Shortcuts" label="Keyboard shortcuts" kbd="?" side="bottom" onclick={() => (ui.shortcutsOpen = true)} />
+      <IconButton
+        icon={RectangleHorizontal}
+        label={s?.isTheaterMode ? 'Leave theater mode' : 'Theater mode'}
+        kbd="T"
+        side="bottom"
+        active={!!s?.isTheaterMode}
+        reveal="Theater"
+        onclick={() => s && session.setTheater(!s.isTheaterMode)}
+      />
+      <IconButton
+        icon={fullscreen ? Minimize : Maximize}
+        label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+        kbd="F"
+        side="bottom"
+        reveal="Fullscreen"
+        onclick={() => void toggleFullscreen()}
+      />
+    </div>
   </div>
 </div>

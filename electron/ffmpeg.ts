@@ -48,7 +48,9 @@ export function runFfmpeg(
   options: { signal?: AbortSignal; lowPriority?: boolean } = {}
 ): Promise<void> {
   return new Promise((resolve, reject) => {
-    const p = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, signal: options.signal });
+    options.signal?.throwIfAborted();
+    // A canceled conversion has no output to finalize. Wait for close before removing or reusing its `.part` file.
+    const p = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, signal: options.signal, killSignal: 'SIGKILL' });
     if (options.lowPriority && p.pid) {
       try {
         setPriority(p.pid, constants.priority.PRIORITY_BELOW_NORMAL);
@@ -68,7 +70,13 @@ export function runFfmpeg(
         if (total > 0) onProgress?.(Math.min(1, clock(m[1], m[2], m[3]) / total));
       }
     });
-    p.on('error', reject);
-    p.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited with ${code}: ${err.trim().split('\n').slice(-3).join(' | ')}`))));
+    let processError: Error | undefined;
+    p.on('error', (error) => (processError = error));
+    p.on('close', (code) => {
+      if (options.signal?.aborted) reject(options.signal.reason);
+      else if (processError) reject(processError);
+      else if (code === 0) resolve();
+      else reject(new Error(`ffmpeg exited with ${code}: ${err.trim().split('\n').slice(-3).join(' | ')}`));
+    });
   });
 }

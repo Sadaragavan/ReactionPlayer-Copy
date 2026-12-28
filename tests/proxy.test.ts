@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,6 +61,13 @@ describe('video copy', async () => {
     expect(args.at(-1)).toBe('out.part');
   });
 
+  it('uses VA-API for decoding, scaling and 8-bit H.264 encoding with explicit quality', () => {
+    const args = videoCopyArgs('in.mkv', 'out.part', true).join(' ');
+    expect(args).toContain('-hwaccel vaapi -hwaccel_output_format vaapi -i in.mkv');
+    expect(args).toMatch(/-vf scale_vaapi=w=.*min\(1920,iw\).*:format=nv12/);
+    expect(args).toContain('-c:v h264_vaapi -rc_mode CQP -qp 23 -g 48 -c:a copy');
+  });
+
   it.runIf(x265)('turns HEVC into 8-bit H.264, keeps the sound, reports progress and reuses the copy', { timeout: 30_000 }, async () => {
     const src = join(dir, 'hevc.mkv');
     expect(make(src, ['-c:v', 'libx265', '-pix_fmt', 'yuv420p10le', '-x265-params', 'log-level=error']).status).toBe(0);
@@ -71,22 +78,45 @@ describe('video copy', async () => {
     expect(out.endsWith('.mkv')).toBe(true);
     const probe = spawnSync(ffmpeg!, ['-hide_banner', '-i', out, '-f', 'null', '-'], { encoding: 'utf8' });
     expect(probe.status).toBe(0);
-    expect(probe.stderr).toMatch(/Video: h264 \(High\), yuv420p/);
+    expect(probe.stderr).toMatch(/Video: h264(?: \([^)]+\))?, yuv420p\b/);
     expect(probe.stderr).toMatch(/Audio: aac/);
     expect(Math.max(...seen)).toBeGreaterThan(0.9);
     expect(await proxies.cachedVideo(src)).toBe(out);
     expect(await proxies.video(src)).toBe(out);
+    await writeFile(out, 'broken copy');
+    expect(await proxies.video(src, undefined, true)).toBe(out);
+    const rebuilt = spawnSync(ffmpeg!, ['-v', 'error', '-i', out, '-f', 'null', '-']);
+    expect(rebuilt.status).toBe(0);
   });
 
-  it.runIf(ffmpeg)('stops a running conversion when the app quits, leaving no half-written copy', async () => {
+  it.runIf(ffmpeg)('cancels a running conversion, removes the partial copy, and allows another attempt', async () => {
     const src = join(dir, 'long.mp4');
     expect(make(src, ['-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p'], 20, '1280x720').status).toBe(0);
     const proxies = new Proxies(join(dir, 'a2'), join(dir, 'v2'));
-    const job = proxies.video(src);
-    job.catch(() => undefined);
-    await new Promise((r) => setTimeout(r, 300));
-    proxies.dispose();
-    await expect(job).rejects.toThrow();
+    const job = proxies.video(src, (fraction) => {
+      if (fraction > 0) proxies.cancelVideo(src);
+    });
+    await expect(job).rejects.toMatchObject({ name: 'AbortError' });
+    expect(await readdir(join(dir, 'v2'))).toEqual([]);
+    expect(await proxies.cachedVideo(src)).toBeNull();
+    const next = proxies.video(src, (fraction) => {
+      if (fraction > 0) proxies.dispose();
+    });
+    await expect(next).rejects.toMatchObject({ name: 'AbortError' });
     expect(await readdir(join(dir, 'v2'))).toEqual([]);
   }, 30_000);
+
+  it('prunes fresh partial files from both caches on startup', async () => {
+    const audio = join(dir, 'prune-audio');
+    const video = join(dir, 'prune-video');
+    await Promise.all([mkdir(audio), mkdir(video)]);
+    await Promise.all([
+      writeFile(join(audio, 'audio.m4a.part'), 'partial'),
+      writeFile(join(video, 'video.mkv.part'), 'partial'),
+      writeFile(join(video, 'complete.mkv'), 'keep')
+    ]);
+    await new Proxies(audio, video).prune();
+    expect(await readdir(audio)).toEqual([]);
+    expect(await readdir(video)).toEqual(['complete.mkv']);
+  });
 });

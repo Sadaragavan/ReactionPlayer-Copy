@@ -131,8 +131,10 @@ export interface ElectronAPI {
   proxy: {
     /** Converts one audio track to AAC (cached) and returns the URL that plays it. Rejects when ffmpeg is missing or fails. */
     prepareAudio(path: string, index: number): Promise<{ url: string }>;
-    /** Converts a video to H.264 (cached) and returns the URL that plays it. Takes minutes for an episode. Rejects when ffmpeg is missing or fails. */
-    prepareVideo(path: string): Promise<{ url: string }>;
+    /** Returns an H.264 copy, rebuilding an existing copy when requested. Returns null if canceled. */
+    prepareVideo(path: string, rebuild?: boolean): Promise<{ url: string } | null>;
+    /** Stops the active video conversion for this path. */
+    cancelVideo(path: string): Promise<void>;
     /** The URL of an earlier H.264 copy, or null when there is none. Starts no conversion. */
     cachedVideo(path: string): Promise<{ url: string } | null>;
     /** Progress (0–1) of conversions, as they run. Returns the unsubscribe. */

@@ -11,7 +11,7 @@
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, nativeTheme, protocol, session, shell } from 'electron';
 import type { IpcMainInvokeEvent } from 'electron';
 import { readFile, readdir, stat } from 'node:fs/promises';
-import { basename, dirname, extname, join } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { PickedPath, SaveOutcome, StoredWallpaper } from '../src/shared/api';
 import { MEDIA_SCHEME, VIDEO_EXTENSIONS, isVideoPath, toMediaUrl } from '../src/shared/mediaUrl';
@@ -125,6 +125,12 @@ function handle<A extends unknown[], R>(channel: string, fn: (e: IpcMainInvokeEv
 const str = (v: unknown, max = 4096): string => {
   if (typeof v !== 'string' || v.length > max) throw new Error('Invalid argument.');
   return v;
+};
+
+const proxyVideoPath = (value: unknown): string => {
+  const path = str(value);
+  if (!isAbsolute(path) || path.includes('\0') || !isVideoPath(path)) throw new Error('Invalid video request.');
+  return path;
 };
 
 /** Subtitle files are often Windows-1252 rather than UTF-8: try UTF-8, then fall back. */
@@ -273,17 +279,24 @@ function registerIpc(): void {
     return { url: toMediaUrl(file) };
   });
 
-  handle('rp:proxy:video', async (e, path: string) => {
-    if (!isVideoPath(str(path))) throw new Error('Invalid video request.');
-    const file = await proxies.video(path, (fraction) => {
-      if (!e.sender.isDestroyed()) e.sender.send('rp:proxy-progress', { kind: 'video', path, index: 0, fraction });
-    });
-    return { url: toMediaUrl(file) };
+  handle('rp:proxy:video', async (e, value: unknown, rebuild: unknown = false) => {
+    const path = proxyVideoPath(value);
+    if (typeof rebuild !== 'boolean') throw new Error('Invalid video request.');
+    try {
+      const file = await proxies.video(path, (fraction) => {
+        if (!e.sender.isDestroyed()) e.sender.send('rp:proxy-progress', { kind: 'video', path, index: 0, fraction });
+      }, rebuild);
+      return { url: toMediaUrl(file) };
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return null;
+      throw err;
+    }
   });
 
-  handle('rp:proxy:video-cached', async (_e, path: string) => {
-    if (!isVideoPath(str(path))) throw new Error('Invalid video request.');
-    const file = await proxies.cachedVideo(path);
+  handle('rp:proxy:cancel-video', (_e, path: unknown) => proxies.cancelVideo(proxyVideoPath(path)));
+
+  handle('rp:proxy:video-cached', async (_e, path: unknown) => {
+    const file = await proxies.cachedVideo(proxyVideoPath(path));
     return file ? { url: toMediaUrl(file) } : null;
   });
 
@@ -355,11 +368,11 @@ if (!app.requestSingleInstanceLock()) {
     win.focus();
   });
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     storage = new Storage(app.getPath('userData'));
     const cache = join(app.getPath('userData'), 'cache');
     proxies = new Proxies(join(cache, 'audio'), join(cache, 'video'));
-    void proxies.prune();
+    await proxies.prune();
     protocol.handle(MEDIA_SCHEME, (request) => handleMediaRequest(request));
     session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
     relaxMediaCors();

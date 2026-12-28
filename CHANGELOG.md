@@ -15,8 +15,8 @@ Will ship as 0.2.0.
   plain files, written atomically.
 - Hardware decoding (VA-API) and native Wayland on Linux. Preferences shows whether decoding uses the graphics chip
   and whether HEVC (H.265) will show a picture. `RP_SOFTWARE_DECODE=1` decodes on the processor instead.
-- **HEVC (H.265) videos** can be converted to an H.264 copy from their layer: bundled ffmpeg, low priority, kept in the
-  cache and reused after a restart.
+- **HEVC (H.265) videos** can be converted to an H.264 copy from their layer. On Linux this tries VA-API with system
+  ffmpeg and falls back to the bundled CPU encoder. Conversions can be canceled; completed copies are cached and reused after a restart.
 - **Layer ordering** in the Layers panel, the **Arrange** menu and the keyboard. Each layer can be hidden or locked.
   Two presets put the reaction over the source.
 - **Several sources** for one reaction, with a timed or manual break between them, a source list, Previous and Next.
@@ -50,6 +50,8 @@ Will ship as 0.2.0.
 
 - A video Chromium cannot decode (HEVC, say) showed black with its sound playing and no message. The layer now says
   why and offers to convert it.
+- **Try again** rebuilds an unplayable H.264 copy, and startup removes unfinished conversion files. Preferences checks
+  both HEVC Main (8-bit) and Main 10 (10-bit) decoder support.
 - On Linux the switches meant to turn on VA-API decoding used feature names Chromium 156 no longer has, so they did
   nothing. They now use the current names. They help H.264, VP8 and VP9; HEVC cannot be decoded on Linux at all in this
   Electron build.

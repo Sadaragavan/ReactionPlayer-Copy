@@ -116,10 +116,11 @@ related control: the Save icon, the lit Next button, the Sources panel, the pin 
 - AC-3, E-AC-3, DTS and TrueHD are converted to AAC by `electron/proxy.ts` (cached in `cache/audio`).
   `engine/sidecar.ts` plays the result in a hidden audio element that follows the video and corrects drift over 0.12 s.
 - HEVC cannot be decoded by this Electron build on Linux (no decoder in VA-API, none in ffmpeg). `Proxies.video`
-  re-encodes the picture to H.264 (every audio track copied) into `cache/video` at low priority, and `dispose()` stops
-  it when the app quits. `engine/videoProxy.svelte.ts` looks for an earlier copy, starts a conversion when asked and
-  tracks progress (`rp:proxy-progress` with `kind: 'video'`), all keyed by the path of the original. `Layer` plays the
-  copy in place of the file.
+  re-encodes the picture to H.264 (every audio track copied) into `cache/video` at low priority. On Linux it tries VA-API
+  through system ffmpeg and falls back to the bundled CPU encoder. `engine/videoProxy.svelte.ts` looks up earlier copies,
+  then starts, retries or cancels a conversion on request. Progress (`rp:proxy-progress` with `kind: 'video'`) and jobs
+  are keyed by the original path. `Layer` plays the completed copy in place of the original. Quitting stops all jobs;
+  startup prunes leftover `.part` files.
 - `electron/pgs.ts` decodes PGS subtitles to images. `tracks.ts` first undoes Matroska block compression.
 - `src/shared/subtitles.ts` parses `.srt`, `.vtt` and `.ass`. `SubtitleOverlay` draws the cues.
 - ffmpeg is unpacked from the asar archive so it can run.

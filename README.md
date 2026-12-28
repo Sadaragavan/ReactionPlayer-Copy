@@ -58,9 +58,10 @@ right-click → **Open** the first time on macOS.
   file beside the video, or any `.srt`, `.vtt`, `.ass` or `.ssa`. PGS subtitles work; VobSub and DVB do not.
 - **AC-3, E-AC-3, DTS and TrueHD audio.** Chromium cannot decode these, so the bundled ffmpeg converts that track to
   AAC the first time, which can take up to a minute. The copy is cached.
-- **HEVC (H.265) video.** Electron cannot decode it on Linux, so the layer offers **Convert to H.264**. The bundled
-  ffmpeg makes a copy in the cache folder (it can take a while for an episode; your file is not changed) and every layer playing
-  that file uses the copy from then on. Copies unused for a month are deleted.
+- **HEVC (H.265) video.** Electron cannot decode it on Linux, so the layer offers **Convert to H.264**. System ffmpeg
+  tries VA-API on Linux, with bundled CPU conversion as the fallback. You can cancel while it runs. A completed copy
+  goes in the cache folder (your file is not changed), and every layer playing that file uses it from then on.
+  Copies unused for a month are deleted.
 - **Presets.** Save layouts, and line videos up frame by frame in the alignment studio (onion skin or wipe).
 - **Window.** Theater mode, fullscreen and keep on top.
 - **Copy frame.** Right-click a layer to copy its current picture.

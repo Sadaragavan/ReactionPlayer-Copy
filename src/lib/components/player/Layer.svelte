@@ -60,6 +60,7 @@
   const codec = $derived(videoCodecName(mediaTracks.probes[session.mediaIdOf(video)]?.videoCodec));
   const hevc = $derived(codec.startsWith('HEVC'));
   const conversion = $derived(path ? videoProxy.status[path] : undefined);
+  const converting = $derived(!!conversion && !conversion.error);
   /** Whether an earlier copy has been looked for, so a layer shows the answer instead of offering a copy that exists. */
   const lookedUp = $derived(!path || !!videoProxy.checked[path]);
   const advice = $derived(
@@ -151,20 +152,20 @@
             <span class="max-w-full truncate text-[12.5px]">Choose “{video.fileName ?? video.title}”</span>
           </button>
         </div>
-      {:else if failed && lookedUp}
+      {:else if converting || (failed && lookedUp)}
         <div class="absolute inset-0 grid place-items-center bg-black p-3 text-center">
           <div class="flex max-w-full flex-col items-center gap-1.5 text-fg-2">
-            {#if conversion && !conversion.error}
-              <span class="text-[12.5px]">Converting to H.264… {Math.round(conversion.fraction * 100)}%</span>
+            {#if path && conversion && !conversion.error}
+              <span class="text-[12.5px]">{conversion.canceling ? 'Canceling conversion…' : `Converting to H.264… ${Math.round(conversion.fraction * 100)}%`}</span>
               <span class="block h-0.5 w-32 bg-line"><span class="block h-full bg-accent" style="width:{conversion.fraction * 100}%"></span></span>
-              <span class="text-[11.5px] text-fg-3">Your file isn’t changed. The copy is kept for next time.</span>
+              <Button size="sm" class="pointer-events-auto mt-1" disabled={conversion.canceling} onclick={(e) => (e.stopPropagation(), void videoProxy.cancel(path))} onpointerdown={(e) => e.stopPropagation()}>Cancel</Button>
             {:else}
               <TriangleAlert size={20} strokeWidth={1.6} class="text-danger" />
-              <span class="text-[12.5px]">{conversion?.error ? 'The conversion failed.' : hevc ? 'Can’t decode HEVC (H.265) video here.' : codec ? `Can’t decode the ${codec} video in this file.` : 'This video can’t be shown here.'}</span>
-              <span class="line-clamp-3 text-[11.5px] text-fg-3 [overflow-wrap:anywhere]">{conversion?.error ?? advice}</span>
+              <span class="text-[12.5px]">{conversion?.error ? 'The conversion failed.' : converted ? 'Can’t play the H.264 copy.' : hevc ? 'Can’t decode HEVC (H.265) video here.' : codec ? `Can’t decode the ${codec} video in this file.` : 'This video can’t be shown here.'}</span>
+              <span class="line-clamp-3 text-[11.5px] text-fg-3 [overflow-wrap:anywhere]">{conversion?.error ?? (converted ? 'Try making a new copy. Your file isn’t changed.' : advice)}</span>
               {#if path}
                 <Button size="sm" class="pointer-events-auto mt-1" onclick={(e) => (e.stopPropagation(), void videoProxy.convert(path))} onpointerdown={(e) => e.stopPropagation()}>
-                  {conversion?.error ? 'Try again' : 'Convert to H.264'}
+                  {conversion?.error || converted ? 'Try again' : 'Convert to H.264'}
                 </Button>
               {/if}
             {/if}

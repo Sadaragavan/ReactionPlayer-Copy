@@ -42,7 +42,8 @@ const api: ElectronAPI = {
 
   proxy: {
     prepareAudio: (path, index) => invoke('rp:proxy:audio', path, index),
-    prepareVideo: (path) => invoke('rp:proxy:video', path),
+    prepareVideo: (path, rebuild) => invoke('rp:proxy:video', path, rebuild),
+    cancelVideo: (path) => invoke('rp:proxy:cancel-video', path),
     cachedVideo: (path) => invoke('rp:proxy:video-cached', path),
     onProgress(listener) {
       const handler = (_e: Electron.IpcRendererEvent, e: { kind: 'audio' | 'video'; path: string; index: number; fraction: number }) => listener(e);

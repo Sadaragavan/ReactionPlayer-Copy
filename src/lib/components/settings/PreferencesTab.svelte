@@ -41,20 +41,30 @@
   ];
   let gpu = $state<{ videoDecode: string; rasterization: string; renderer: string } | null>(null);
   const hardwareDecode = $derived(!!gpu && gpu.videoDecode.startsWith('enabled'));
-  /** Whether this computer can decode HEVC (H.265); null until the check finishes. */
-  let hevc = $state<boolean | null>(null);
+  /** A failed or unavailable capability query leaves that profile unknown. */
+  let hevcMain = $state<boolean | null>(null);
+  let hevcMain10 = $state<boolean | null>(null);
+  const hevcHint = $derived(
+    hevcMain === false && hevcMain10 === false
+      ? ' HEVC (H.265) can’t be decoded here, so the player offers to convert those videos to H.264.'
+      : hevcMain === false
+        ? ' HEVC Main (8-bit) videos can be converted to H.264.'
+        : hevcMain10 === false
+          ? ' HEVC Main 10 (10-bit) videos can be converted to H.264.'
+          : ''
+  );
   const decodeHint = $derived(
     (hardwareDecode
       ? 'The graphics chip decodes video, leaving the processor free for syncing.'
       : 'The processor is decoding video, so two videos at once can stutter on a laptop. Updating your graphics driver usually turns on hardware decoding.') +
-      (hevc === false ? ' HEVC (H.265) can’t be decoded here, so the player offers to convert those videos to H.264.' : '')
+      hevcHint
   );
   onMount(() => {
     void desktop?.gpuStatus().then((g) => (gpu = g)).catch(() => undefined);
-    void navigator.mediaCapabilities
-      ?.decodingInfo({ type: 'file', video: { contentType: 'video/mp4; codecs="hvc1.2.4.L93.B0"', width: 1920, height: 1080, bitrate: 8_000_000, framerate: 24 } })
-      .then((info) => (hevc = info.supported))
-      .catch(() => undefined);
+    const probe = (codec: string) => navigator.mediaCapabilities
+      ?.decodingInfo({ type: 'file', video: { contentType: `video/mp4; codecs="${codec}"`, width: 1920, height: 1080, bitrate: 8_000_000, framerate: 24 } });
+    void probe('hvc1.1.6.L93.B0')?.then((info) => (hevcMain = info.supported)).catch(() => undefined);
+    void probe('hvc1.2.4.L93.B0')?.then((info) => (hevcMain10 = info.supported)).catch(() => undefined);
   });
 
   const SEEK = [1, 2, 5, 10, 30].map((s) => ({ value: s, label: `${s} s` }));

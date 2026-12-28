@@ -34,6 +34,12 @@ Home looks like a game title screen. The exception stays inside `components/home
 
 ## What has been tested
 
+**2026-12-28, HEVC conversion benchmark** (CachyOS, AMD Radeon 610M): system ffmpeg with VA-API (`CQP`, QP 23) encoded
+a 23m 34s, 1440×1080 HEVC Main 10 episode in 2m 48s (8.40× realtime), making a 278 MiB copy from a 222 MiB original.
+Bundled `libx264` (`veryfast`, CRF 20) took 4m 04s (5.79× realtime) and made a 341 MiB copy. Both copied both audio tracks.
+In Electron on Wayland, verified cancellation, forced CPU fallback, linked playback, corrupt-cache retry,
+and startup cleanup and cache reuse after a restart.
+
 **2026-12-27, HEVC conversion and hover labels** (Linux, Electron under Xvfb, one core, driven with Playwright): an HEVC
 source shows the message and a **Convert to H.264** button; converting (also while playing) swaps in a picture in sync
 with the reaction, and the copy is reused after a restart. At rest the top-right buttons are 40 px icons; one reveals
@@ -58,7 +64,7 @@ clipboard, fullscreen, layer order and locking, restart and missing-file handlin
 ## Not tested
 
 - Real hardware on Arch and Wayland: VA-API decoding (whether the corrected flags speed up H.264 and VP9, and whether
-  any driver then shows black video), how long an HEVC conversion takes on a laptop, clipboard, keep on top, and whether the compositor takes
+  any driver then shows black video), clipboard, keep on top, and whether the compositor takes
   `Alt` or `Ctrl` with arrows.
 - Whether converted AC-3 audio is audible and in sync.
 - Windows and macOS builds on real machines.
@@ -69,7 +75,7 @@ clipboard, fullscreen, layer order and locking, restart and missing-file handlin
 - On Wayland with an AMD chip (CachyOS), Chromium prints `'--ozone-platform=wayland' is not compatible with Vulkan` and
   `Cannot create bo with format=(Y_UV, 420, 8unorm, ExtSamplerOn)`. They appeared before and after the decoding-flag
   changes and the reaction plays, so they are believed harmless. The cause is unconfirmed.
-- A conversion has no cancel button: quitting the app stops it. Copies are larger than the HEVC original.
+- H.264 copies can be larger than the HEVC original. New conversions start only on request.
 - No HLS or DASH.
 - `src/assets/fonts/` has no license file for Archivo.
 - Phone-sized browser windows: the Layers panel leaves the canvas about 94 px wide, the dock has no labels, and the

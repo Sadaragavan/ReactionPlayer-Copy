@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * The top HUD bar, glued to the window edge with no gap. Home keeps its word on wide
-   * windows, the buttons on the right slide their names out on hover, and the session's
+   * windows, the buttons on the right use tooltips, and the session's
    * name turns into a field on double-click.
    * It fades with the rest of the HUD (see hud.svelte.ts) and, in theater mode,
    * floats over the picture instead of pushing it down.
@@ -125,54 +125,41 @@
 
   <span class="min-w-0 flex-1"></span>
 
-  <IconButton
-    icon={locked ? Lock : LockOpen}
-    label={locked ? 'Viewports locked: click to unlock' : 'Lock viewports'}
-    side="bottom"
-    reveal={locked ? 'Locked' : 'Unlocked'} active={locked}
-    onclick={() => session.toggleLocked()}
-  />
-  <IconButton icon={PanelRight} reveal="Layers" label="Layers" kbd="Ctrl L" side="bottom" active={panelOpen} onclick={ontogglepanel} />
-  <span class="mx-1 h-5 w-px bg-line"></span>
-  <IconButton
-    icon={saved === 'ok' ? Check : saved === 'failed' ? TriangleAlert : Save}
-    label={saved === 'failed' ? 'Couldn’t save' : saved === 'ok' ? 'Saved' : 'Save'}
-    side="bottom"
-    active={saved === 'ok'}
-    reveal="Save" onclick={openSaveMenu}
-  />
-  {#if desktop}
-    <IconButton icon={ui.onTop ? PinOff : Pin} reveal="On top" label={ui.onTop ? 'Stop keeping the window on top' : (ui.onTopNote ?? 'Keep the window on top')} kbd="A" side="bottom" active={ui.onTop} onclick={() => void setKeepOnTop(!ui.onTop)} />
-  {/if}
-  <IconButton icon={Keyboard} reveal="Shortcuts" label="Keyboard shortcuts" kbd="?" side="bottom" onclick={() => (ui.shortcutsOpen = true)} />
-  <IconButton
-    icon={RectangleHorizontal}
-    label={s?.isTheaterMode ? 'Leave theater mode' : 'Theater mode'}
-    kbd="T"
-    side="bottom"
-    active={!!s?.isTheaterMode}
-    reveal="Theater" onclick={() => s && session.setTheater(!s.isTheaterMode)}
-  />
-  <IconButton
-    icon={fullscreen ? Minimize : Maximize}
-    label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-    kbd="F"
-    side="bottom"
-    reveal="Fullscreen" onclick={() => void toggleFullscreen()}
-  />
+  <div class="flex shrink-0 items-center gap-0.5 [&>button]:size-[40px]">
+    <IconButton
+      icon={locked ? Lock : LockOpen}
+      label={locked ? 'Viewports locked: click to unlock' : 'Lock viewports'}
+      side="bottom"
+      active={locked}
+      onclick={() => session.toggleLocked()}
+    />
+    <IconButton icon={PanelRight} label="Layers" kbd="Ctrl L" side="bottom" active={panelOpen} onclick={ontogglepanel} />
+    <span class="mx-1 h-5 w-px bg-line"></span>
+    <IconButton
+      icon={saved === 'ok' ? Check : saved === 'failed' ? TriangleAlert : Save}
+      label={saved === 'failed' ? 'Couldn’t save' : saved === 'ok' ? 'Saved' : 'Save'}
+      side="bottom"
+      active={saved === 'ok'}
+      onclick={openSaveMenu}
+    />
+    {#if desktop}
+      <IconButton icon={ui.onTop ? PinOff : Pin} label={ui.onTop ? 'Stop keeping the window on top' : (ui.onTopNote ?? 'Keep the window on top')} kbd="A" side="bottom" active={ui.onTop} onclick={() => void setKeepOnTop(!ui.onTop)} />
+    {/if}
+    <IconButton icon={Keyboard} label="Keyboard shortcuts" kbd="?" side="bottom" onclick={() => (ui.shortcutsOpen = true)} />
+    <IconButton
+      icon={RectangleHorizontal}
+      label={s?.isTheaterMode ? 'Leave theater mode' : 'Theater mode'}
+      kbd="T"
+      side="bottom"
+      active={!!s?.isTheaterMode}
+      onclick={() => s && session.setTheater(!s.isTheaterMode)}
+    />
+    <IconButton
+      icon={fullscreen ? Minimize : Maximize}
+      label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+      kbd="F"
+      side="bottom"
+      onclick={() => void toggleFullscreen()}
+    />
+  </div>
 </div>
-
-<style>
-  .hud-bar {
-    transition:
-      opacity 200ms ease-out,
-      transform 240ms var(--ease-out-expo),
-      visibility 0s linear 0s;
-  }
-  .hud-bar[data-show='false'] {
-    transition:
-      opacity 200ms ease-out,
-      transform 240ms var(--ease-out-expo),
-      visibility 0s linear 220ms;
-  }
-</style>

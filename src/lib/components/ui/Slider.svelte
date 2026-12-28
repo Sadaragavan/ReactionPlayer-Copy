@@ -98,7 +98,7 @@
     border: 0;
     border-radius: 50%;
     background: var(--c);
-    transition: transform 120ms var(--ease-out-expo);
+    transition: transform var(--duration-exit) var(--ease-exit);
   }
   .slider::-moz-range-thumb {
     width: 12px;
@@ -106,7 +106,7 @@
     border: 0;
     border-radius: 50%;
     background: var(--c);
-    transition: transform 120ms var(--ease-out-expo);
+    transition: transform var(--duration-exit) var(--ease-exit);
   }
   .slider.hover-thumb::-webkit-slider-thumb {
     transform: scale(0);
@@ -118,10 +118,12 @@
   .slider.hover-thumb:focus-visible::-webkit-slider-thumb,
   .slider.hover-thumb:active::-webkit-slider-thumb {
     transform: scale(1);
+    transition: transform var(--duration-enter) var(--ease-enter);
   }
   .slider.hover-thumb:hover::-moz-range-thumb,
   .slider.hover-thumb:focus-visible::-moz-range-thumb,
   .slider.hover-thumb:active::-moz-range-thumb {
     transform: scale(1);
+    transition: transform var(--duration-enter) var(--ease-enter);
   }
 </style>

@@ -137,22 +137,24 @@
 
 <style>
   .track {
-    transition: transform 140ms var(--ease-out-expo);
+    transition: transform var(--duration-exit) var(--ease-exit);
   }
   .scrub:hover .track,
   .scrub:focus-visible .track,
   .scrub[data-dragging='true'] .track {
     transform: scaleY(2.4);
+    transition: transform var(--duration-enter) var(--ease-enter);
   }
   /* Tailwind positions with the separate `translate` property, so only scale is animated here. */
   .knob {
     transform: scale(0);
-    transition: transform 140ms var(--ease-out-expo);
+    transition: transform var(--duration-exit) var(--ease-exit);
   }
   .scrub:hover .knob,
   .scrub:focus-visible .knob,
   .scrub[data-dragging='true'] .knob {
     transform: scale(1);
+    transition: transform var(--duration-enter) var(--ease-enter);
   }
   .scrub:focus-visible {
     outline-offset: 0;

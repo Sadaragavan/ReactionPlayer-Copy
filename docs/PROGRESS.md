@@ -15,6 +15,7 @@ alignment studio, settings, the Electron app and packaging. Version 0.2.0 is not
 - Archivo only. Page titles use `.title-wide`, numbers use `.num`. Sentence case: no all caps, eyebrows or
   "·"-joined strings.
 - HUD buttons use `IconButton`. Its label is the tooltip and `aria-label`; `text` adds a visible word on wide windows.
+  Hover and keyboard focus do not change the button's width.
 - Nothing pops up over the video.
 - Pages beside the dock use `<PageShell>`. Home and the player do not.
 
@@ -33,6 +34,10 @@ Home looks like a game title screen. The exception stays inside `components/home
   900 px wide, keeps only the version in the corner below 720 px, and scrolls below 420 px of height.
 
 ## What has been tested
+
+**2026-12-28, player motion** (Electron on Wayland): the top-right buttons stay in place on hover and keyboard focus.
+The top bar and transport share entrance and exit timings, and the transport fades finish with the linked layout change.
+Reduced motion removes the HUD's visibility delay.
 
 **2026-12-28, HEVC conversion benchmark** (CachyOS, AMD Radeon 610M): system ffmpeg with VA-API (`CQP`, QP 23) encoded
 a 23m 34s, 1440×1080 HEVC Main 10 episode in 2m 48s (8.40× realtime), making a 278 MiB copy from a 222 MiB original.

@@ -85,19 +85,13 @@
 
 <style>
   .dock {
+    --dock-morph: 380ms var(--ease-morph);
     height: var(--h);
     transition:
-      height 380ms var(--ease-morph),
-      opacity 200ms ease-out,
-      transform 240ms var(--ease-out-expo),
-      visibility 0s linear 0s;
-  }
-  .dock[data-show='false'] {
-    transition:
-      height 380ms var(--ease-morph),
-      opacity 200ms ease-out,
-      transform 240ms var(--ease-out-expo),
-      visibility 0s linear 220ms;
+      height var(--dock-morph),
+      opacity var(--hud-duration) var(--hud-ease),
+      transform var(--hud-duration) var(--hud-ease),
+      visibility 0s linear var(--hud-visibility-delay);
   }
 
   /* Unlinked: each lane rests on its own row. */
@@ -108,16 +102,13 @@
     height: var(--lane);
     transform: translateY(calc(var(--i) * var(--lane)));
     transition:
-      transform 380ms var(--ease-morph),
-      opacity 200ms ease-out 40ms;
+      transform var(--dock-morph),
+      opacity var(--dock-morph);
   }
   /* Linked: every lane slides onto the first row and fades as the master bar fades in. */
   .dock[data-linked='true'] .lane {
     transform: translateY(0);
     opacity: 0;
-    transition:
-      transform 380ms var(--ease-morph),
-      opacity 220ms ease-in 150ms;
   }
 
   .master {
@@ -126,15 +117,14 @@
     top: 0;
     height: var(--lane);
     opacity: 0;
-    transition: opacity 120ms ease-out;
+    transition: opacity var(--dock-morph);
   }
   .dock[data-linked='true'] .master {
     opacity: 1;
-    transition: opacity 240ms ease-out 170ms;
   }
 
   .rail-play {
-    transition: opacity 160ms ease-out;
+    transition: opacity var(--dock-morph);
   }
   .dock[data-linked='true'] .rail-play {
     opacity: 0;

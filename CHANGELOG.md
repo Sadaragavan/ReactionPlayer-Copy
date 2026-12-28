@@ -33,7 +33,8 @@ Will ship as 0.2.0.
 - **Keys follow VLC.** Previous source is `P`, speed is `[` `]` `=`, and Shift, Alt and Ctrl with arrows jump
   further. Arrows no longer step frames when paused (use `E` and `,`). The panel moved to `Ctrl+L` and layer order to
   `PgUp` and `PgDn`.
-- The buttons at the top right slide their names out on hover. Home and the link toggle show theirs on wide windows.
+- The top-right buttons use tooltips so they stay put on hover and keyboard focus. The top bar and transport appear
+  and hide together, and the transport's lane fades finish with its layout change.
 - Nothing pops up over the video. Status shows in the control it belongs to.
 - Fullscreen hides the controls (optional).
 - Every video is audible by default. **Mute the other videos** restores the old behavior.

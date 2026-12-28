@@ -69,7 +69,10 @@
   --color-accent-2: #ffb347;
   --color-danger: #ff6b5e;
 
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-enter: cubic-bezier(0.2, 0.65, 0.35, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 0.8, 0.35);
+  --duration-enter: 180ms;
+  --duration-exit: 130ms;
   --ease-morph: cubic-bezier(0.65, 0, 0.35, 1);
 
   --text-2xs: 0.6875rem; /* 11px */
@@ -209,10 +212,10 @@
   }
 }
 .pop-in {
-  animation: pop-in 140ms var(--ease-out-expo) both;
+  animation: pop-in var(--duration-enter) var(--ease-enter) both;
 }
 .fade-in {
-  animation: fade-in 180ms ease-out both;
+  animation: fade-in var(--duration-enter) var(--ease-enter) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -246,12 +249,14 @@
     opacity: 0;
     transform: translateY(2px);
     transition:
-      opacity 110ms ease-out,
-      transform 140ms var(--ease-out-expo);
+      opacity var(--duration-exit) var(--ease-exit),
+      transform var(--duration-exit) var(--ease-exit);
   }
   .tip[data-show='true'] {
     opacity: 1;
     transform: none;
+    transition-timing-function: var(--ease-enter);
+    transition-duration: var(--duration-enter);
   }
   .tip kbd {
     padding: 0 5px;
@@ -284,9 +289,20 @@
 }
 
 /* ── HUD bars (session top bar + transport dock) ───────────── */
-/* Hidden = faded, slid off its own edge, and out of the tab order and pointer reach.
-   Each bar owns its transition timing (see TopBar / Transport). */
+/* The bars show and hide together. The transport adds a separate height transition for linking. */
+.hud-bar {
+  --hud-duration: var(--duration-enter);
+  --hud-ease: var(--ease-enter);
+  --hud-visibility-delay: 0s;
+  transition:
+    opacity var(--hud-duration) var(--hud-ease),
+    transform var(--hud-duration) var(--hud-ease),
+    visibility 0s linear var(--hud-visibility-delay);
+}
 .hud-bar[data-show='false'] {
+  --hud-duration: var(--duration-exit);
+  --hud-ease: var(--ease-exit);
+  --hud-visibility-delay: var(--hud-duration);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -296,6 +312,11 @@
 }
 .hud-bar[data-edge='bottom'][data-show='false'] {
   transform: translateY(100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-bar[data-show='false'] {
+    --hud-visibility-delay: 0s;
+  }
 }
 
 /* A drop target lights up while a file hovers over it. */

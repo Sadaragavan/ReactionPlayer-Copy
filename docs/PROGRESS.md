@@ -15,11 +15,22 @@ alignment studio, settings, the Electron app and packaging. Version 0.2.0 is not
 - Archivo only. Page titles use `.title-wide`, numbers use `.num`. Sentence case: no all caps, eyebrows or
   "·"-joined strings.
 - HUD buttons use `IconButton`. Its label is the tooltip and `aria-label`; `text` adds a visible word on wide windows.
-  Top-right controls sit well in from the right edge with wider gaps, and each control's hover zone is split into
-  thirds: the right third leads into the next button's name, so a sweep never crosses dead space and crossfades into
-  the adjacent name. Their names fade and lift in beside the active icon on hover or keyboard focus, opening the row
-  on both sides around a fixed centre, with room to the right; the morph/lift transition is prerendered for the
-  compositor. Icon tooltips wait about 650 ms on hover (immediately on keyboard focus).
+  Top-right controls sit flush with no gap (`gap: 0`) and morph each symbol directly into its Archivo label using
+  Manim-generated vector morph data (`scripts/generate_morphs.py`, `src/lib/assets/topbarMorphs.json`, rendered in
+  `<svg>` with `currentColor`). Each resting 48 px hover zone drives continuous morph progress `[0..1]`: inside slot
+  `i`'s middle third, `p[i] = 1`; across its first and third thirds into the neighbor's middle third, both buttons
+  cross-morph simultaneously (`p[i] + p[i + 1] = 1`, `0.5 / 0.5` at the seam), with a staggered wave sweeping
+  left-to-right or right-to-left to match cursor movement. Button width interpolates from 48 px (15 px left/right of the 18 px icon) down to tight label
+  width (`textW + 6 px`), while other buttons expand by `sum(p[k] * 14 / |i - k|) * (1 - p[i])` px so the
+  row visibly spreads apart with additive `1/distance` falloff while remaining flush with zero deadzones. Row offset
+  is clamped so the first button never shifts right of its resting bounds and the last never shifts left; a `16 px`
+  lead-in zone activates the first button when approached from the left. Those buttons drop
+  rectangular hover backgrounds in favor of a pointer-tracked radial gradient glow clipped to the top bar that spreads
+  beyond the hovered button. Icon tooltips wait about 650 ms on hover (immediately on keyboard focus).
+- New session → Layout shows only the three primary layouts by default, with presets tucked into a collapsible,
+  horizontally scrollable strip. Preset tiles and library cards reveal their names on hover or keyboard focus.
+- Preferences → New session configures defaults: video folder (desktop picker), layout, optional preset, canvas shape,
+  and linked start.
 - Nothing pops up over the video.
 - Pages beside the dock use `<PageShell>`. Home and the player do not.
 
@@ -39,16 +50,22 @@ Home looks like a game title screen. The exception stays inside `components/home
 
 ## What has been tested
 
-**2026-12-28, player motion** (Electron on Wayland): the top-right controls sit 42 px from the right edge with
-8.75 px gaps. Each control's hover zone is split into thirds and each button owns the gap to its right (checked point
-by point across the row — no dead zones between controls). The right third leads into the next button's name, so a
-slow pointer sweep crossfades one name into the next without flip-flopping. Each button fades and lifts its own name
-in beside its icon on hover and keyboard focus around the row's fixed centre, so controls on the left move left and
-controls on the right move right by half the reveal width; the expanded row still fits at 640 and 960 px wide. The
-morph/lift transition is prerendered for the compositor. Locked/Unlocked updates in place. Hover tooltips wait 650 ms
-before showing the longer name and shortcut (keyboard focus still shows them at once), and reduced motion removes
-travel and the HUD's visibility delay. The top bar and transport share entrance and exit timings, and the transport
-fades finish with the linked layout change.
+**2026-12-28, player motion** (Electron on Wayland): the top-right controls sit flush with no gap (`gap: 0`) and each
+control's symbol morphs directly into its Archivo text label using prerendered Manim vector data
+(`scripts/generate_morphs.py`, `src/lib/assets/topbarMorphs.json`, rendered with `currentColor`), scrubbed continuously
+across each 48 px resting hover zone. Inside slot `i`'s middle third `p[i] = 1`; across the seam both buttons cross-morph
+so `p[i] + p[i + 1] = 1` (`0.5 / 0.5`), sweeping left-to-right or right-to-left to match cursor movement. Button width
+interpolates from 48 px down to tight label width while others expand by additive `1/distance` falloff; row offset is
+clamped so the first button never shifts right of its resting bounds and the last never shifts left, and a `16 px`
+lead-in zone activates the first button approached from the left. Hover backgrounds are replaced by a pointer-tracked
+radial glow clipped to the top bar. Locked/Unlocked updates in place (the symbol tracks the locked state). Hover
+tooltips wait about 650 ms before showing the longer name and shortcut (keyboard focus still shows them at once), and
+reduced motion snaps instead of easing. The top bar and transport share entrance and exit timings, and the transport
+fades finish with the linked layout change. Verified via `pnpm run check` (clean), `pnpm test` (214 passed) and
+`pnpm run build`; the dev run builds main/preload/renderer and starts Electron, though the renderer's Wayland GPU
+process fatals with the known `'--ozone-platform=wayland' is not compatible with Vulkan` / `GPU process isn't usable`
+errors that docs/PROGRESS.md already notes as believed harmless (fullscreen/graphics-chip verification still pending on real
+hardware).
 
 **2026-12-28, HEVC conversion benchmark** (CachyOS, AMD Radeon 610M): system ffmpeg with VA-API (`CQP`, QP 23) encoded
 a 23m 34s, 1440×1080 HEVC Main 10 episode in 2m 48s (8.40× realtime), making a 278 MiB copy from a 222 MiB original.

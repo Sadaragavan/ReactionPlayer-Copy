@@ -15,6 +15,15 @@ Will ship as 0.2.0.
   plain files, written atomically.
 - Hardware decoding (VA-API) and native Wayland on Linux. Preferences shows whether decoding uses the graphics chip
   and whether HEVC (H.265) will show a picture. `RP_SOFTWARE_DECODE=1` decodes on the processor instead.
+- **New session defaults** in **Preferences → New session**: default video folder on desktop (opened by the file
+  picker, like a browser's download folder), default layout, optional default preset, default canvas shape, and
+  whether timelines start linked.
+- **Presets** now have cleaner layouts and short names (four reaction-cam corners, two source-corner insets,
+  `Focus 65/35`, `Reaction lead`, `Cinema stack`, `Wide stage trio`, `Sidebar trio`, and `Quad grid`), without
+  duplicating the primary layouts. Both the Presets library cards and New session preset tiles reveal their labels on
+  hover or focus.
+- **New session → Layout** keeps only the three primary layouts on show by default and moves presets into a collapsible,
+  horizontally scrollable strip.
 - **HEVC (H.265) videos** can be converted to an H.264 copy from their layer. On Linux this tries VA-API with system
   ffmpeg and falls back to the bundled CPU encoder. Conversions can be canceled; completed copies are cached and reused after a restart.
 - **Layer ordering** in the Layers panel, the **Arrange** menu and the keyboard. Each layer can be hidden or locked.
@@ -33,12 +42,20 @@ Will ship as 0.2.0.
 - **Keys follow VLC.** Previous source is `P`, speed is `[` `]` `=`, and Shift, Alt and Ctrl with arrows jump
   further. Arrows no longer step frames when paused (use `E` and `,`). The panel moved to `Ctrl+L` and layer order to
   `PgUp` and `PgDn`.
-- The top-right controls sit further in from the right edge with wider gaps, and each control's hover zone is split
-  into thirds: the right third leads into the next button's name, so moving between them has no dead spots and the
-  reveal crossfades into the adjacent name. Names fade and lift in beside the active icon on hover or keyboard focus,
-  the row opens on both sides around its centre to make room, and the morph/lift transition is prerendered for the
-  compositor. Icon tooltips wait longer on hover before appearing; keyboard focus still shows them at once. The top
-  bar and transport appear and hide together, and the transport's lane fades finish with its layout change.
+- The top-right controls sit flush with no gaps between buttons and dynamically morph each symbol directly into its
+  Archivo text label using prerendered Manim vector morph data (`scripts/generate_morphs.py` ->
+  `src/lib/assets/topbarMorphs.json`, rendered with `currentColor`). Hovering inside a button's first or third third
+  continuously cross-morphs both buttons simultaneously (`p[i] + p[i + 1] = 1`, `0.5 / 0.5` at the seam) so the active
+  label folds back as the adjacent symbol unfolds, sweeping left-to-right or right-to-left in the direction of cursor
+  movement while shrinking each button's side space down to tight label padding. Morphing also pushes
+  the other buttons outward by expanding their actual widths (still zero gap and zero deadzones) with additive
+  `1/distance` falloff from active morphs, keeping the first button from moving right and the last from moving left
+  relative to their resting positions. A left lead-in zone activates the first button smoothly as the cursor approaches
+  it. Hovering those controls replaces per-button background highlights with a soft radial glow that follows the pointer
+  and spreads across neighboring buttons. Entering, leaving, or
+  focusing by keyboard eases smoothly (snapping under reduced motion). Icon tooltips wait longer on hover before
+  appearing; keyboard focus still shows them at once. The top bar and transport appear and hide together, and the
+  transport's lane fades finish with its layout change.
 - Nothing pops up over the video. Status shows in the control it belongs to.
 - Fullscreen hides the controls (optional).
 - Every video is audible by default. **Mute the other videos** restores the old behavior.

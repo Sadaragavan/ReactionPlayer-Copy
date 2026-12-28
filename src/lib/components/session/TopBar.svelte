@@ -37,6 +37,50 @@
   let editing = $state(false);
   let draft = $state('');
 
+  type RevealKey = 'lock' | 'layers' | 'save' | 'onTop' | 'shortcuts' | 'theater' | 'fullscreen';
+  const revealKeys = new Set<RevealKey>(['lock', 'layers', 'save', 'onTop', 'shortcuts', 'theater', 'fullscreen']);
+  let pointerReveal = $state<RevealKey | null>(null);
+  let focusedReveal = $state<RevealKey | null>(null);
+  const activeReveal = $derived(pointerReveal ?? focusedReveal);
+
+  function revealKeyOf(target: EventTarget | null): RevealKey | null {
+    if (!(target instanceof Element)) return null;
+    const key = target.closest<HTMLElement>('[data-reveal-key]')?.dataset.revealKey;
+    return key && revealKeys.has(key as RevealKey) ? (key as RevealKey) : null;
+  }
+
+  /**
+   * Keep the last name open while the pointer crosses the gaps in the control row, so
+   * entering the next control crossfades from one name to the other instead of blinking.
+   */
+  function onRevealPointer(e: PointerEvent) {
+    if (e.pointerType === 'touch') return;
+    const key = revealKeyOf(e.target);
+    if (key) {
+      pointerReveal = key;
+      return;
+    }
+    if (!pointerReveal || !(e.currentTarget instanceof Element)) return;
+    let left = Infinity;
+    let right = -Infinity;
+    let top = Infinity;
+    let bottom = -Infinity;
+    for (const button of e.currentTarget.querySelectorAll<HTMLElement>('[data-reveal-key]')) {
+      const r = button.getBoundingClientRect();
+      left = Math.min(left, r.left);
+      right = Math.max(right, r.right);
+      top = Math.min(top, r.top);
+      bottom = Math.max(bottom, r.bottom);
+    }
+    const inRow = e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom;
+    if (!inRow) pointerReveal = null;
+  }
+
+  function onRevealFocusIn(e: FocusEvent) {
+    const target = e.target;
+    focusedReveal = target instanceof HTMLElement && target.matches(':focus-visible') ? revealKeyOf(target) : null;
+  }
+
   onMount(() => {
     fullscreen = isFullscreen();
     return onFullscreenChange((on) => (fullscreen = on));
@@ -97,7 +141,14 @@
   aria-label="Session"
   tabindex="-1"
   onpointerenter={() => onhover(true)}
-  onpointerleave={() => onhover(false)}
+  onpointerleave={() => {
+    pointerReveal = null;
+    onhover(false);
+  }}
+  onpointerover={onRevealPointer}
+  onpointermove={onRevealPointer}
+  onfocusin={onRevealFocusIn}
+  onfocusout={() => (focusedReveal = null)}
 >
   <IconButton icon={House} text="Home" label="Home" side="bottom" onclick={onhome} />
   <span class="mx-1 h-5 w-px bg-line"></span>
@@ -140,22 +191,55 @@
         label={locked ? 'Viewports locked: click to unlock' : 'Lock viewports'}
         side="bottom"
         reveal={locked ? 'Locked' : 'Unlocked'}
+        revealOpen={activeReveal === 'lock'}
+        data-reveal-key="lock"
         active={locked}
         onclick={() => session.toggleLocked()}
       />
-      <IconButton icon={PanelRight} reveal="Layers" label="Layers" kbd="Ctrl L" side="bottom" active={panelOpen} onclick={ontogglepanel} />
+      <IconButton
+        icon={PanelRight}
+        reveal="Layers"
+        revealOpen={activeReveal === 'layers'}
+        data-reveal-key="layers"
+        label="Layers"
+        kbd="Ctrl L"
+        side="bottom"
+        active={panelOpen}
+        onclick={ontogglepanel}
+      />
       <IconButton
         icon={saved === 'ok' ? Check : saved === 'failed' ? TriangleAlert : Save}
         label={saved === 'failed' ? 'Couldn’t save' : saved === 'ok' ? 'Saved' : 'Save'}
         side="bottom"
         active={saved === 'ok'}
         reveal="Save"
+        revealOpen={activeReveal === 'save'}
+        data-reveal-key="save"
         onclick={openSaveMenu}
       />
       {#if desktop}
-        <IconButton icon={ui.onTop ? PinOff : Pin} reveal="On top" label={ui.onTop ? 'Stop keeping the window on top' : (ui.onTopNote ?? 'Keep the window on top')} kbd="A" side="bottom" active={ui.onTop} onclick={() => void setKeepOnTop(!ui.onTop)} />
+        <IconButton
+          icon={ui.onTop ? PinOff : Pin}
+          reveal="On top"
+          revealOpen={activeReveal === 'onTop'}
+          data-reveal-key="onTop"
+          label={ui.onTop ? 'Stop keeping the window on top' : (ui.onTopNote ?? 'Keep the window on top')}
+          kbd="A"
+          side="bottom"
+          active={ui.onTop}
+          onclick={() => void setKeepOnTop(!ui.onTop)}
+        />
       {/if}
-      <IconButton icon={Keyboard} reveal="Shortcuts" label="Keyboard shortcuts" kbd="?" side="bottom" onclick={() => (ui.shortcutsOpen = true)} />
+      <IconButton
+        icon={Keyboard}
+        reveal="Shortcuts"
+        revealOpen={activeReveal === 'shortcuts'}
+        data-reveal-key="shortcuts"
+        label="Keyboard shortcuts"
+        kbd="?"
+        side="bottom"
+        onclick={() => (ui.shortcutsOpen = true)}
+      />
       <IconButton
         icon={RectangleHorizontal}
         label={s?.isTheaterMode ? 'Leave theater mode' : 'Theater mode'}
@@ -163,6 +247,8 @@
         side="bottom"
         active={!!s?.isTheaterMode}
         reveal="Theater"
+        revealOpen={activeReveal === 'theater'}
+        data-reveal-key="theater"
         onclick={() => s && session.setTheater(!s.isTheaterMode)}
       />
       <IconButton
@@ -171,6 +257,8 @@
         kbd="F"
         side="bottom"
         reveal="Fullscreen"
+        revealOpen={activeReveal === 'fullscreen'}
+        data-reveal-key="fullscreen"
         onclick={() => void toggleFullscreen()}
       />
     </div>

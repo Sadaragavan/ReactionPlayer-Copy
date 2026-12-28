@@ -3,8 +3,8 @@
    * The workhorse control: an icon with no visible label. The label is the
    * tooltip and the accessible name, so nothing is ever unexplained.
    * `active` paints the icon yellow — reserved for “on” states such as linked.
-   * `text` keeps a word beside the icon on wide windows; `reveal` slides one out
-   * beside the icon only while the pointer is over the button or it has keyboard focus.
+   * `text` keeps a word beside the icon on wide windows; `reveal` names the word
+   * that slides out beside the icon while `revealOpen` keeps it open.
    */
   import type { HTMLButtonAttributes } from 'svelte/elements';
   import { tip, type TipSide } from '$lib/actions/tooltip';
@@ -21,11 +21,13 @@
     class?: string;
     /** Words shown beside the icon on wide windows. */
     text?: string;
-    /** Words that slide out beside the icon while the pointer is over the button or it has keyboard focus. */
+    /** Words that slide out beside the icon while `revealOpen` is set. */
     reveal?: string;
+    /** Keeps the revealing button open; a toolbar can hand this from one button to the next for a crossfade. */
+    revealOpen?: boolean;
   }
 
-  let { icon: Icon, label, kbd, side = 'top', active = false, size = 'md', stroke = 1.75, class: cls = '', text, reveal, ...rest }: Props = $props();
+  let { icon: Icon, label, kbd, side = 'top', active = false, size = 'md', stroke = 1.75, class: cls = '', text, reveal, revealOpen = false, ...rest }: Props = $props();
 
   // A revealing button is as wide as its icon until the name slides out, so it has a minimum width, not a fixed one.
   const box = $derived(
@@ -42,6 +44,7 @@
   type="button"
   aria-label={label}
   aria-pressed={active ? true : undefined}
+  data-reveal-open={reveal && revealOpen ? 'true' : undefined}
   use:tip={{ text: tipText, kbd, side }}
   class="flex shrink-0 items-center justify-center {text ? 'gap-1.5 lg:w-auto lg:px-2.5' : ''} rounded-md transition-colors duration-150 hover:bg-hover active:bg-press disabled:pointer-events-none disabled:opacity-35 {box} {active
     ? 'text-accent'
@@ -69,8 +72,7 @@
     min-width: 0;
     overflow: hidden;
   }
-  button:hover .reveal,
-  button:focus-visible .reveal {
+  button[data-reveal-open='true'] .reveal {
     grid-template-columns: 1fr;
     margin-left: 0.375rem;
     opacity: 1;

@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * The top HUD bar, glued to the window edge with no gap. Home keeps its word on wide
-   * windows, the buttons on the right slide their names out beside their icons around a
+   * windows, the buttons on the right fade their names in beside their icons around a
    * fixed row centre, and the session's name turns into a field on double-click.
    * It fades with the rest of the HUD (see hud.svelte.ts) and, in theater mode,
    * floats over the picture instead of pushing it down.
@@ -49,31 +49,10 @@
     return key && revealKeys.has(key as RevealKey) ? (key as RevealKey) : null;
   }
 
-  /**
-   * Keep the last name open while the pointer crosses the gaps in the control row, so
-   * entering the next control crossfades from one name to the other instead of blinking.
-   */
+  /** The controls' hit zones fill the gaps between them, so a sweep hands the name straight to the next one. */
   function onRevealPointer(e: PointerEvent) {
     if (e.pointerType === 'touch') return;
-    const key = revealKeyOf(e.target);
-    if (key) {
-      pointerReveal = key;
-      return;
-    }
-    if (!pointerReveal || !(e.currentTarget instanceof Element)) return;
-    let left = Infinity;
-    let right = -Infinity;
-    let top = Infinity;
-    let bottom = -Infinity;
-    for (const button of e.currentTarget.querySelectorAll<HTMLElement>('[data-reveal-key]')) {
-      const r = button.getBoundingClientRect();
-      left = Math.min(left, r.left);
-      right = Math.max(right, r.right);
-      top = Math.min(top, r.top);
-      bottom = Math.max(bottom, r.bottom);
-    }
-    const inRow = e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom;
-    if (!inRow) pointerReveal = null;
+    pointerReveal = revealKeyOf(e.target);
   }
 
   function onRevealFocusIn(e: FocusEvent) {
@@ -180,12 +159,12 @@
 
   <div class="relative shrink-0">
     <!-- Holds the row at its resting width so a revealed name grows out to both sides. -->
-    <div class="invisible flex items-center gap-2.5" aria-hidden="true">
+    <div class="reveal-row invisible flex items-center" aria-hidden="true">
       {#each controlSlots as slot (slot)}
         <span class="h-[40px] w-[40px]"></span>
       {/each}
     </div>
-    <div class="absolute inset-0 flex items-center justify-center gap-2.5 [&>button]:h-[40px] [&>button]:min-w-[40px]">
+    <div class="reveal-row absolute inset-0 flex items-center justify-center [&>button]:h-[40px] [&>button]:min-w-[40px]">
       <IconButton
         icon={locked ? Lock : LockOpen}
         label={locked ? 'Viewports locked: click to unlock' : 'Lock viewports'}

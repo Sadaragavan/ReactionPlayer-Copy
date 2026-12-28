@@ -15,9 +15,10 @@ alignment studio, settings, the Electron app and packaging. Version 0.2.0 is not
 - Archivo only. Page titles use `.title-wide`, numbers use `.num`. Sentence case: no all caps, eyebrows or
   "·"-joined strings.
 - HUD buttons use `IconButton`. Its label is the tooltip and `aria-label`; `text` adds a visible word on wide windows.
-  Top-right controls sit well in from the right edge with wider gaps. Their names slide out beside the active icon on
-  hover or keyboard focus, opening the row on both sides around a fixed centre, with room to the right. Crossing the
-  gaps holds the old name open until the next control is reached, then crossfades.
+  Top-right controls sit well in from the right edge with wider gaps, but their hit zones fill each gap halfway so a
+  sweep never crosses dead space. Their names fade and lift in beside the active icon on hover or keyboard focus,
+  opening the row on both sides around a fixed centre, with room to the right; moving to the next control crossfades
+  one name into the other. Icon tooltips wait about 650 ms on hover (immediately on keyboard focus).
 - Nothing pops up over the video.
 - Pages beside the dock use `<PageShell>`. Home and the player do not.
 
@@ -38,12 +39,13 @@ Home looks like a game title screen. The exception stays inside `components/home
 ## What has been tested
 
 **2026-12-28, player motion** (Electron on Wayland): the top-right controls sit 42 px from the right edge with
-8.75 px gaps. Each button slides its own name out beside its icon on hover and keyboard focus around the row's fixed
-centre, so controls on the left move left and controls on the right move right by half the reveal width; the expanded
-row still fits at 640 and 960 px wide. Locked/Unlocked updates in place. Longer tooltips and shortcuts still show, a
-slow pointer crossing the gaps keeps the old name open and then crossfades it with the next one, and reduced motion
-removes travel and the HUD's visibility delay. The top bar and transport share entrance and exit timings, and the
-transport fades finish with the linked layout change.
+8.75 px gaps, and their hit zones meet halfway across every gap with no dead spots (checked point by point across
+the row). Each button fades and lifts its own name in beside its icon on hover and keyboard focus around the row's
+fixed centre, so controls on the left move left and controls on the right move right by half the reveal width; the
+expanded row still fits at 640 and 960 px wide. Locked/Unlocked updates in place. A slow pointer sweep crossfades one
+name into the next; hover tooltips wait 650 ms before showing the longer name and shortcut (keyboard focus still
+shows them at once), and reduced motion removes travel and the HUD's visibility delay. The top bar and transport
+share entrance and exit timings, and the transport fades finish with the linked layout change.
 
 **2026-12-28, HEVC conversion benchmark** (CachyOS, AMD Radeon 610M): system ffmpeg with VA-API (`CQP`, QP 23) encoded
 a 23m 34s, 1440×1080 HEVC Main 10 episode in 2m 48s (8.40× realtime), making a 278 MiB copy from a 222 MiB original.

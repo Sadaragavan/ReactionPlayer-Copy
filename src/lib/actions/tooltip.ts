@@ -2,7 +2,7 @@
  * `use:tip` — one shared, edge-aware tooltip for the whole app.
  *
  * The interface carries no text labels, so every icon says what it does here.
- * A single floating element is reused: it appears after a short hover delay (or
+ * A single floating element is reused: it appears after a brief hover dwell (or
  * at once on keyboard focus), flips to the opposite side when it would leave the
  * window, and never takes the pointer.
  */
@@ -18,6 +18,7 @@ export interface TipOptions {
 const OPPOSITE: Record<TipSide, TipSide> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
 const GAP = 8;
 const EDGE = 6;
+const HOVER_DELAY = 650;
 
 let el: HTMLDivElement | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -86,7 +87,7 @@ export function tip(node: HTMLElement, options: TipOptions | string) {
     if (e.pointerType === 'touch' || !o.text) return;
     hide();
     owner = node;
-    timer = setTimeout(() => show(node, o), 380);
+    timer = setTimeout(() => show(node, o), HOVER_DELAY);
   };
   const focus = () => {
     if (!o.text || !node.matches(':focus-visible')) return;

@@ -319,6 +319,21 @@
   }
 }
 
+/* Top-bar controls: their hit zones meet halfway across each gap, so sweeping between them has no dead spots. */
+.reveal-row {
+  --reveal-gap: 0.625rem;
+  gap: var(--reveal-gap);
+}
+.reveal-row > button {
+  position: relative;
+}
+.reveal-row > button::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(var(--reveal-gap) * -0.5);
+}
+
 /* A drop target lights up while a file hovers over it. */
 [data-dragging='true'] {
   outline: 2px dashed var(--color-accent);

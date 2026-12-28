@@ -4,7 +4,7 @@
    * tooltip and the accessible name, so nothing is ever unexplained.
    * `active` paints the icon yellow — reserved for “on” states such as linked.
    * `text` keeps a word beside the icon on wide windows; `reveal` names the word
-   * that slides out beside the icon while `revealOpen` keeps it open.
+   * that fades in beside the icon while `revealOpen` keeps it open.
    */
   import type { HTMLButtonAttributes } from 'svelte/elements';
   import { tip, type TipSide } from '$lib/actions/tooltip';
@@ -21,7 +21,7 @@
     class?: string;
     /** Words shown beside the icon on wide windows. */
     text?: string;
-    /** Words that slide out beside the icon while `revealOpen` is set. */
+    /** Words that fade in beside the icon while `revealOpen` is set. */
     reveal?: string;
     /** Keeps the revealing button open; a toolbar can hand this from one button to the next for a crossfade. */
     revealOpen?: boolean;
@@ -29,7 +29,7 @@
 
   let { icon: Icon, label, kbd, side = 'top', active = false, size = 'md', stroke = 1.75, class: cls = '', text, reveal, revealOpen = false, ...rest }: Props = $props();
 
-  // A revealing button is as wide as its icon until the name slides out, so it has a minimum width, not a fixed one.
+  // A revealing button is as wide as its icon until the name appears, so it has a minimum width, not a fixed one.
   const box = $derived(
     reveal
       ? { sm: 'h-8 min-w-8 px-2', md: 'h-10 min-w-10 px-[11px]', lg: 'h-12 min-w-12 px-[13px]' }[size]
@@ -57,26 +57,29 @@
 </button>
 
 <style>
-  /* The name slides out beside the icon and the buttons around it make room. */
+  /* The name fades and lifts into place beside the icon while the button opens to make room. */
   .reveal {
     display: grid;
     grid-template-columns: 0fr;
-    margin-left: 0;
     opacity: 0;
+    transform: translateY(0.1875rem);
+    pointer-events: none;
     transition:
       grid-template-columns var(--duration-exit) var(--ease-exit),
-      margin-left var(--duration-exit) var(--ease-exit),
-      opacity var(--duration-exit) var(--ease-exit);
+      opacity var(--duration-exit) var(--ease-morph),
+      transform var(--duration-exit) var(--ease-morph);
   }
   .reveal > span {
     min-width: 0;
-    overflow: hidden;
+    text-indent: 0.375rem;
   }
   button[data-reveal-open='true'] .reveal {
     grid-template-columns: 1fr;
-    margin-left: 0.375rem;
     opacity: 1;
-    transition-timing-function: var(--ease-enter);
-    transition-duration: var(--duration-enter);
+    transform: none;
+    transition:
+      grid-template-columns var(--duration-enter) var(--ease-enter),
+      opacity var(--duration-enter) var(--ease-morph),
+      transform var(--duration-enter) var(--ease-morph);
   }
 </style>

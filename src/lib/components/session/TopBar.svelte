@@ -43,16 +43,52 @@
   let focusedReveal = $state<RevealKey | null>(null);
   const activeReveal = $derived(pointerReveal ?? focusedReveal);
 
+  // 40 px resting button width + 8.75 px gap (0.625 rem at the 14 px root), matches app.css.
+  const REVEAL_GAP = 8.75;
+  const BUTTON_W = 40;
+
+  let lastBtn: HTMLElement | null = null;
+  let lastRect: DOMRect | null = null;
+
   function revealKeyOf(target: EventTarget | null): RevealKey | null {
     if (!(target instanceof Element)) return null;
     const key = target.closest<HTMLElement>('[data-reveal-key]')?.dataset.revealKey;
     return key && revealKeys.has(key as RevealKey) ? (key as RevealKey) : null;
   }
 
-  /** The controls' hit zones fill the gaps between them, so a sweep hands the name straight to the next one. */
+  /** Split each control's hover zone into thirds: the left and middle thirds reveal that
+   *  button, the right third leads into the next one. Each button owns the gap to its right,
+   *  so sweeping between buttons never crosses dead space and crossfades into the adjacent name.
+   *  Cached button geometry keeps pointer moves from forcing layout. */
   function onRevealPointer(e: PointerEvent) {
     if (e.pointerType === 'touch') return;
-    pointerReveal = revealKeyOf(e.target);
+    const row = e.currentTarget as Element;
+    const btn = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-reveal-key]') : null;
+    if (!btn) {
+      lastBtn = null;
+      lastRect = null;
+      pointerReveal = null;
+      return;
+    }
+    if (btn !== lastBtn) {
+      lastBtn = btn;
+      lastRect = btn.getBoundingClientRect();
+    }
+    const rect = lastRect!;
+    const buttons = [...row.querySelectorAll<HTMLElement>('[data-reveal-key]')];
+    const index = buttons.indexOf(btn);
+    if (index === -1) {
+      pointerReveal = null;
+      return;
+    }
+    const zoneW = BUTTON_W + REVEAL_GAP;
+    const third = zoneW > 0 ? Math.floor((e.clientX - rect.left) / (zoneW / 3)) : 0;
+    const side = Math.max(0, Math.min(2, third));
+    const keys = buttons
+      .map((b) => { const k = b.dataset.revealKey; return k && revealKeys.has(k as RevealKey) ? (k as RevealKey) : null; })
+      .filter((k): k is RevealKey => k !== null);
+    // The right third leads into the next button; left and middle thirds stay on this one.
+    pointerReveal = side >= 2 && index + 1 < keys.length ? keys[index + 1] : keys[index];
   }
 
   function onRevealFocusIn(e: FocusEvent) {

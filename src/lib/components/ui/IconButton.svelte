@@ -57,13 +57,15 @@
 </button>
 
 <style>
-  /* The name fades and lifts into place beside the icon while the button opens to make room. */
+  /* The name fades and lifts into place beside the icon while the button opens to make room.
+     Prerendered for the compositor (will-change) so the morph/lift transition stays cheap. */
   .reveal {
     display: grid;
     grid-template-columns: 0fr;
     opacity: 0;
     transform: translateY(0.1875rem);
     pointer-events: none;
+    will-change: opacity, transform;
     transition:
       grid-template-columns var(--duration-exit) var(--ease-exit),
       opacity var(--duration-exit) var(--ease-morph),

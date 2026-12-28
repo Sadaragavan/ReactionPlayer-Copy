@@ -4,7 +4,7 @@
    * of cards you can search and sort. Resuming opens the session with its
    * viewports locked, exactly where you stopped.
    */
-  import { Clapperboard, FolderOpen, Search, Sparkles, Upload, X } from '@lucide/svelte';
+  import { Clapperboard, FolderOpen, LoaderCircle, Search, Sparkles, Upload, X } from '@lucide/svelte';
   import SessionCard from '$lib/components/sessions/SessionCard.svelte';
   import { matchesQuery, sorter, type SortKey } from '$lib/components/sessions/stats';
   import PageShell from '$lib/components/shell/PageShell.svelte';
@@ -100,7 +100,19 @@
         A session saves itself the moment you start it, along with where you stopped.
         {#snippet actions()}
           <Button variant="primary" icon={Clapperboard} onclick={() => (ui.newSessionOpen = true)}>New session</Button>
-          <Button variant="secondary" icon={Sparkles} onclick={demo} aria-busy={demoBusy} disabled={demoBusy}>{demoBusy ? 'Loading…' : 'Try the demo'}</Button>
+          <Button
+            variant="secondary"
+            onclick={demo}
+            aria-busy={demoBusy}
+            disabled={demoBusy}
+          >
+            {#if demoBusy}
+              <LoaderCircle size={16} strokeWidth={1.6} class="animate-spin mr-2" />
+            {:else}
+              <Sparkles size={16} strokeWidth={1.9} class="mr-2" />
+            {/if}
+            {demoBusy ? 'Loading…' : 'Try the demo'}
+          </Button>
         {/snippet}
       </EmptyState>
     </div>

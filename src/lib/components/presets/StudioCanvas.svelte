@@ -137,7 +137,7 @@
     outline: none;
   }
   .wipe:focus-visible .knob {
-    outline: 2px solid #fff;
+    outline: 2px solid var(--color-fg);
     outline-offset: 2px;
   }
 </style>

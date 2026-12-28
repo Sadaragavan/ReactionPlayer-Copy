@@ -30,6 +30,7 @@ import { clamp } from '../utils/geometry';
 import { canvasRatio, captureFrame, composeStage, type StageLayer } from './capture';
 import { tick } from 'svelte';
 import { audioProxy } from './audioProxy.svelte';
+import { type DriftReading, nextDrift } from './drift';
 import { mediaTracks } from './mediaTracks.svelte';
 import { sourceIndexAt, sourceRange } from './playlist';
 import { SidecarAudio } from './sidecar';
@@ -55,6 +56,10 @@ class PlaybackEngine {
   failed = $state<Record<ID, boolean>>({});
   /** The master is waiting for data. */
   buffering = $state(false);
+  /** Unlinked: each follower's locked-in offset from the master and how far it has drifted since (see drift.ts). */
+  sync = $state<Record<ID, DriftReading>>({});
+  #driftReset = true;
+  #driftEpisode: number | undefined;
 
   #tracks = new Map<ID, Track>();
   #raf = 0;
@@ -241,6 +246,7 @@ class PlaybackEngine {
     if (!v || !el) return;
     el.currentTime = clamp(t, 0, Math.max(0, (el.duration || v.duration) - 0.001));
     this.times[id] = el.currentTime;
+    this.#driftReset = true;
     this.#persist(false);
     this.#scheduleThumb();
   }
@@ -744,6 +750,34 @@ class PlaybackEngine {
     for (const [id, tr] of this.#tracks) {
       const t = tr.el.currentTime;
       if (this.times[id] !== t) this.times[id] = t;
+    }
+    this.#trackDrift();
+  }
+
+  /** Unlinked: lock each follower's offset once both videos run, then report how far the difference moves. */
+  #trackDrift(): void {
+    const s = session.current;
+    const master = session.master;
+    if (!s || s.isLinked || !master) {
+      if (Object.keys(this.sync).length) this.sync = {};
+      return;
+    }
+    // A new episode restarts the source file at 0, so the offset is locked afresh whatever the running flags did meanwhile.
+    const episode = session.sourceVideo?.sourceIndex;
+    const reset = this.#driftReset || episode !== this.#driftEpisode;
+    this.#driftEpisode = episode;
+    this.#driftReset = false;
+    for (const v of s.videos) {
+      if (v.id === master.id) continue;
+      const diffMs = ((this.times[v.id] ?? 0) - (this.times[master.id] ?? 0)) * 1000;
+      const next = nextDrift(this.sync[v.id], {
+        diffMs,
+        bothRunning: !!this.running[v.id] && !!this.running[master.id],
+        sameRate: v.playbackRate === master.playbackRate,
+        reset
+      });
+      const cur = this.sync[v.id];
+      if (!cur || cur.base !== next.base || cur.drift !== next.drift) this.sync[v.id] = next;
     }
   }
 

@@ -52,6 +52,9 @@ export const FALLBACK_FPS = 30;
 /** A follower further than this (seconds) from where it should be is hard-seeked. */
 export const HARD_SEEK_THRESHOLD_S = 0.35;
 
+/** Unlinked: once two running videos have moved this far (ms) from the offset they started with, the lane flags it. */
+export const DRIFT_WARN_MS = 120;
+
 /* ── Layers ───────────────────────────────────────────────── */
 
 /** Smallest a layer may be, as a fraction of the canvas edge. */

@@ -15,6 +15,8 @@
   import { settings } from '$lib/stores/settings.svelte';
   import { ui } from '$lib/stores/ui.svelte';
   import type { SessionVideo } from '$lib/types';
+  import { DRIFT_WARN_MS } from '$lib/constants';
+  import { isDerailed } from '$lib/engine/drift';
   import { formatOffset, formatTime } from '$lib/utils/format';
   import Scrubber from './Scrubber.svelte';
   import { videoMenu } from './menus';
@@ -25,9 +27,9 @@
   const time = $derived(playback.times[video.id] ?? video.currentTime);
   const running = $derived(!!playback.running[video.id]);
   const isMaster = $derived(session.current?.masterId === video.id);
-  const offset = $derived(
-    isMaster ? 0 : Math.round(((playback.times[video.id] ?? 0) - (playback.times[session.current?.masterId ?? ''] ?? 0)) * 1000)
-  );
+  /** Offset from the master, locked in while both run (it follows the playheads while either is paused), and the drift since. */
+  const sync = $derived(playback.sync[video.id]);
+  const derailed = $derived(isDerailed(sync, DRIFT_WARN_MS));
 
   /** Scrubbing pauses the video and resumes it afterwards, like any player. */
   let resume = false;
@@ -73,8 +75,16 @@
 
   <span class="num w-[92px] shrink-0 text-right text-[12.5px] text-fg-2 max-md:w-[72px]">{formatTime(time, true)}</span>
 
-  <span class="num w-[74px] shrink-0 text-right text-[12px] max-md:hidden {offset === 0 ? 'text-fg-3' : 'text-accent'}">
-    {isMaster ? '' : formatOffset(offset)}
+  <span
+    class="num flex w-[150px] shrink-0 items-baseline justify-end gap-1.5 text-[12px] max-md:hidden"
+    title={isMaster ? '' : 'Offset from the master, locked in once both videos play. The second number is how far they have drifted from it.'}
+  >
+    {#if !isMaster && sync}
+      <span class="text-fg-3">{formatOffset(sync.base)}</span>
+      {#if sync.drift !== null}
+        <span class={derailed ? 'font-medium text-accent' : 'text-fg-3'}>{sync.drift === 0 ? '±0' : formatOffset(sync.drift)}</span>
+      {/if}
+    {/if}
   </span>
 
   {#if video.role === 'source'}<SourceSwitch />{/if}

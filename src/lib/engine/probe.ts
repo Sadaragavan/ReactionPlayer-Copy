@@ -5,6 +5,9 @@
  * Remote hosts that refuse CORS still give duration and size; only the still
  * (which needs pixel access) is skipped.
  */
+import { isHevcCodec } from './mediaTracks.svelte';
+import { desktop } from '../platform';
+
 export interface ProbeResult {
   duration: number;
   width: number;
@@ -22,7 +25,7 @@ function seekTo(el: HTMLVideoElement, t: number): Promise<void> {
   });
 }
 
-export async function probeVideo(src: string, opts: { crossOrigin?: boolean } = {}): Promise<ProbeResult> {
+export async function probeVideo(src: string, opts: { crossOrigin?: boolean; path?: string } = {}): Promise<ProbeResult> {
   const el = document.createElement('video');
   el.muted = true;
   el.preload = 'auto';
@@ -65,6 +68,14 @@ export async function probeVideo(src: string, opts: { crossOrigin?: boolean } = 
       /* tainted canvas or a seek that never landed: the metadata is enough */
     }
     return result;
+  } catch (error) {
+    // An HEVC file may have no decodable stream at all (for example, HEVC with only AC-3 audio).
+    // Its container metadata still lets it join the session and get a playable proxy.
+    if (desktop && opts.path) {
+      const info = await desktop.subtitles.probe(opts.path).catch(() => undefined);
+      if (info && isHevcCodec(info.videoCodec)) return { duration: info.duration ?? 0, width: 0, height: 0 };
+    }
+    throw error;
   } finally {
     el.removeAttribute('src');
     el.load();

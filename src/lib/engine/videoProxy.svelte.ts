@@ -22,6 +22,8 @@ class VideoProxy {
   /** Paths already looked up in the cache, so a layer can wait for the answer before it offers a conversion. */
   checked = $state<Record<string, boolean>>({});
   readonly #lookingUp = new Set<string>();
+  #background = Promise.resolve();
+  readonly #queued = new Set<string>();
   #revision = 0;
 
   constructor() {
@@ -29,6 +31,16 @@ class VideoProxy {
       if (e.kind !== 'video') return;
       const status = this.status[e.path];
       if (status && !status.error && !status.canceling) status.fraction = e.fraction;
+    });
+  }
+
+  /** Converts queued episodes one at a time so a batch does not saturate the decoder. */
+  enqueue(path: string): void {
+    if (this.urls[path] || this.status[path] || this.#queued.has(path)) return;
+    this.#queued.add(path);
+    this.#background = this.#background.then(async () => {
+      this.#queued.delete(path);
+      if (!this.urls[path] && !this.status[path]) await this.convert(path);
     });
   }
 

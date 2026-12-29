@@ -20,7 +20,8 @@ alignment studio, settings, the Electron app and packaging. Version 0.2.0 is not
   `<svg>` with `currentColor`). Each resting 48 px hover zone drives continuous morph progress `[0..1]`: inside slot
   `i`'s middle third, `p[i] = 1`; across its first and third thirds into the neighbor's middle third, both buttons
   cross-morph simultaneously (`p[i] + p[i + 1] = 1`, `0.5 / 0.5` at the seam), with a staggered wave sweeping
-  left-to-right or right-to-left to match cursor movement. Button width interpolates from 48 px (15 px left/right of the 18 px icon) down to tight label
+   left-to-right or right-to-left to match cursor movement. When the pointer rests, the nearest label opens fully and
+   its neighbors return to icons. Button width interpolates from 48 px (15 px left/right of the 18 px icon) down to tight label
   width (`textW + 6 px`), while other buttons expand by `sum(p[k] * 14 / |i - k|) * (1 - p[i])` px so the
   row visibly spreads apart with additive `1/distance` falloff while remaining flush with zero deadzones. Row offset
   is clamped so the first button never shifts right of its resting bounds and the last never shifts left; a `16 px`
@@ -108,7 +109,8 @@ clipboard, fullscreen, layer order and locking, restart and missing-file handlin
 - On Wayland with an AMD chip (CachyOS), Chromium prints `'--ozone-platform=wayland' is not compatible with Vulkan` and
   `Cannot create bo with format=(Y_UV, 420, 8unorm, ExtSamplerOn)`. They appeared before and after the decoding-flag
   changes and the reaction plays, so they are believed harmless. The cause is unconfirmed.
-- H.264 copies can be larger than the HEVC original. New conversions start only on request.
+- H.264 copies can be larger than the HEVC original. New conversions start only on request unless background HEVC
+  conversion is enabled. With it enabled, new and restored playlist files are queued one at a time.
 - No HLS or DASH.
 - Phone-sized browser windows: the Layers panel leaves the canvas about 94 px wide, the dock has no labels, and the
   transport drops frame steps, speed and volume.

@@ -49,6 +49,9 @@ export const PLAYBACK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
 /** Steps (ms) offered in the sync-offset stepper. */
 export const OFFSET_STEPS = [-100, -10, -1, 1, 10, 100] as const;
+export const SYNC_NUDGE_MS = 50;
+export const SUBTITLE_NUDGE_MS = 50;
+export const VOLUME_STEP = 0.05;
 
 /** Frame rate assumed until the sync engine has measured a real one. */
 export const FALLBACK_FPS = 30;
@@ -120,10 +123,15 @@ export const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ['Shift', '←', '→'], label: 'Jump 3 s' },
   { keys: ['Alt', '←', '→'], label: 'Jump 10 s' },
   { keys: ['Ctrl', '←', '→'], label: 'Jump 1 min' },
+  { keys: ['Ctrl', 'T'], label: 'Go to a time' },
   { keys: ['E'], label: 'Next frame (also .)' },
   { keys: [','], label: 'Previous frame' },
   { keys: ['↑', '↓'], label: 'Volume' },
   { keys: ['M'], label: 'Mute' },
+  { keys: ['J', 'K'], label: 'Decrease or increase sync offset' },
+  { keys: ['G', 'H'], label: 'Decrease or increase subtitle delay' },
+  { keys: ['B'], label: 'Cycle audio tracks' },
+  { keys: ['V'], label: 'Cycle subtitle tracks' },
   { keys: [']'], label: 'Faster (also +)' },
   { keys: ['['], label: 'Slower (also -)' },
   { keys: ['='], label: 'Normal speed' },

@@ -49,6 +49,17 @@ describe('a single source stays an ordinary video', () => {
     expect(session.videos[0].sources).toBeUndefined();
     expect(session.masterId).toBe(session.videos[0].id);
   });
+
+  it('opens one video at full size and preserves it through export and import', () => {
+    const { session, files } = buildSession({ ...input(), masterPolicy: 'reaction', videos: [file('Solo', 30, '/c/solo.mp4')] });
+    const [video] = session.videos;
+    expect(session.masterId).toBe(video.id);
+    expect(session.alignment.coordinates[video.id]).toMatchObject({ x: 0, y: 0, w: 1, h: 1 });
+    expect(files[0].picked.path).toBe('/c/solo.mp4');
+    const restored = parseConfig(exportConfig(session))!;
+    expect(restored.videos).toHaveLength(1);
+    expect(restored.masterId).toBe(restored.videos[0].id);
+  });
 });
 
 describe('saving and loading a playlist', () => {

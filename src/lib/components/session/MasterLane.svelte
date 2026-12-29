@@ -2,13 +2,12 @@
   /**
    * The single bar the per-video lanes fuse into while linked: one play button,
    * one scrubber over the shared timeline, one clock, the frame steps, the
-   * speed and the master's volume. The thin spans under the bar show where each
+   * speed. The thin spans under the bar show where each
    * video's footage sits on that shared timeline — the memory of the lanes it
    * replaced, and the proof of every offset at a glance.
    */
-  import { ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, Pause, Play } from '@lucide/svelte';
   import IconButton from '$lib/components/ui/IconButton.svelte';
-  import Slider from '$lib/components/ui/Slider.svelte';
   import { PLAYBACK_RATES } from '$lib/constants';
   import { playback } from '$lib/engine/playback.svelte';
   import { session } from '$lib/stores/session.svelte';
@@ -18,6 +17,9 @@
   import SourceSwitch from './SourceSwitch.svelte';
   import Scrubber from '../player/Scrubber.svelte';
   import { videoMenu } from '../player/menus';
+  import LayerVolume from '../player/LayerVolume.svelte';
+
+  let { ongototime }: { ongototime: () => void } = $props();
 
   const s = $derived(session.current);
   const master = $derived(session.master);
@@ -90,9 +92,9 @@
     onstep={(dir, fine) => (fine ? void playback.step(dir) : playback.seek(playback.clock + dir * settings.playback.seekStepSec))}
   />
 
-  <span class="num w-[148px] shrink-0 text-right text-[12.5px] text-fg max-md:w-[84px]">
+  <button type="button" class="num h-8 w-[148px] shrink-0 text-right text-[12.5px] text-fg hover:text-accent max-md:w-[84px]" title="Go to a time (Ctrl+T)" aria-label="Go to a time (Ctrl+T)" onclick={ongototime}>
     {formatTime(elapsed, true)}<span class="text-fg-3 max-md:hidden"> / {formatTime(span)}</span>
-  </span>
+  </button>
 
   <SourceSwitch />
 
@@ -110,16 +112,9 @@
     {master?.playbackRate ?? 1}×
   </button>
 
-  {#if master}
-    <div class="flex w-[132px] shrink-0 items-center max-md:hidden">
-      <IconButton
-        size="sm"
-        icon={master.muted || master.volume === 0 ? VolumeX : Volume2}
-        label={master.muted ? 'Unmute' : 'Mute'}
-        kbd="M"
-        onclick={() => session.toggleMute(master.id)}
-      />
-      <Slider tone="plain" thumb="hover" label="Volume" value={master.muted ? 0 : master.volume} oninput={(v) => session.setVolume(master.id, v)} />
+  {#if master && s?.videos.length === 1}
+    <div class="w-24 shrink-0">
+      <LayerVolume video={master} label="Video" kbd="M" />
     </div>
   {/if}
 </div>

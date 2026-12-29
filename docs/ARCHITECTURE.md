@@ -8,7 +8,7 @@ An Electron app with no backend. The main process (`electron/`) owns the window,
 protocol. A Svelte 5 single-page renderer (`src/`) does the rest and reaches the system only through the typed
 `window.electronAPI` bridge.
 
-The central object is a **session**: two to four videos, their offsets and their places on a canvas. Stores own state,
+The central object is a **session**: up to four videos, their offsets and their places on a canvas. Stores own state,
 the engine turns a session into synchronized playback, and components draw it.
 
 ```text
@@ -97,12 +97,16 @@ A pause or another switch cancels a play that is still waiting for its video to 
 ## Controls
 
 `Session.svelte` docks `TopBar`, `Transport` and `LayersPanel` to the window edges; `metrics.ts` holds their sizes.
-`Transport` has one lane when linked and one per video when unlinked. The controls fade after the pointer is still
+`Transport` has a shared lane and, for linked multi-video sessions, a row with per-layer audio and the follower's sync
+offset. Unlinked, each video has a named lane. The controls fade after the pointer is still
 (`hud.svelte.ts`). In theater mode they overlay the video and the cursor hides too.
 
 `engine/keymap.ts` turns a key press into a command, and `Session.svelte` carries it out. Keys are ignored while
 typing or while a menu or dialog is open. Unlinked, commands act on `session.activeVideo`, the last layer clicked or
 selected.
+
+System media actions go to the playback engine so an external pause stops the shared clock. The go-to-time field uses
+the same time origin as the visible transport.
 
 The player is quiet: `ui.quiet` makes `ui.toast` drop messages (errors still reach the console). State shows in the
 related control: the Save icon, the lit Next button, the Sources panel, the pin button and the converting badge.
@@ -113,12 +117,14 @@ related control: the Save icon, the lit Next button, the Sources panel, the pin 
   does not expose them.
 - `electron/main.ts` enables Chromium's `AudioVideoTracks` so `video.audioTracks` exists. It lists only decodable
   tracks, so indexes count playable tracks.
-- AC-3, E-AC-3, DTS and TrueHD are converted to AAC by `electron/proxy.ts` (cached in `cache/audio`).
+- AC-3, E-AC-3, DTS and TrueHD are converted to AAC by `electron/proxy.ts` (cached in `cache/audio`). The next queued
+  episode's chosen or default track is prepared ahead of playback.
   `engine/sidecar.ts` plays the result in a hidden audio element that follows the video and corrects drift over 0.12 s.
 - HEVC cannot be decoded by this Electron build on Linux (no decoder in VA-API, none in ffmpeg). `Proxies.video`
   re-encodes the picture to H.264 (every audio track copied) into `cache/video` at low priority. On Linux it tries VA-API
   through system ffmpeg and falls back to the bundled CPU encoder. `engine/videoProxy.svelte.ts` looks up earlier copies,
-  then starts, retries or cancels a conversion on request. Progress (`rp:proxy-progress` with `kind: 'video'`) and jobs
+  then starts, retries or cancels a conversion on request. Background conversion queues playlist items by their own
+  media IDs. Progress (`rp:proxy-progress` with `kind: 'video'`) and jobs
   are keyed by the original path. `Layer` plays the completed copy in place of the original. Quitting stops all jobs;
   startup prunes leftover `.part` files.
 - `electron/pgs.ts` decodes PGS subtitles to images. `tracks.ts` first undoes Matroska block compression.
@@ -144,6 +150,8 @@ browser keeps blob URLs and file handles. Demo clips use `demo:` URLs, which sur
 
 - One window with `contextIsolation`, `sandbox` and no Node integration. It never navigates away, external links open
   in the system browser, and permission requests are denied.
+- Startup arguments and subsequent file-open requests are delivered through the preload bridge. A single video can
+  open in a full-canvas session. The desktop restores the window's last normal size from `window.json`.
 - IPC handlers check the sender (`trusted`) and validate arguments.
 - CORS headers on media and image responses are relaxed so canvases can read remote pictures and video.
 - The Chromium switches are chosen in `electron/flags.ts` and tested. Linux uses native Wayland where available and

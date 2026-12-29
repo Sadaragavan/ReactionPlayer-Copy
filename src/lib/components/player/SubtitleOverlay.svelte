@@ -31,7 +31,7 @@
   });
 </script>
 
-{#each pictures as cue (cue.start)}
+{#each pictures as cue, i (i)}
   {#each cue.images ?? [] as img, k (k)}
     <img
       class="pointer-events-none absolute max-w-none select-none"
@@ -47,7 +47,7 @@
   <div class="pointer-events-none absolute inset-0 flex flex-col justify-between px-[4%] py-[3.5%] text-center" style="font-size:{size}px;line-height:1.25">
     {#each ['top', 'middle', 'bottom'] as const as where (where)}
       <div class="flex flex-col items-center {where === 'top' ? 'justify-start' : where === 'middle' ? 'justify-center' : 'justify-end'}">
-        {#each byPos[where] as cue (cue.start + cue.text)}
+        {#each byPos[where] as cue, i (i)}
           <p class="max-w-full whitespace-pre-line text-white {cue.italic ? 'italic' : ''}" style="text-shadow:0 0 0.12em #000,0 0 0.12em #000,0 0.04em 0.18em #000,0.05em 0.05em 0.05em #000,-0.05em -0.05em 0.05em #000">
             {cue.text}
           </p>

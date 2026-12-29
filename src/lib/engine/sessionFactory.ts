@@ -49,6 +49,11 @@ export const roleForIndex = (i: number): VideoRole => (i === 0 ? 'source' : i ==
 
 export const ROLE_LABEL: Record<VideoRole, string> = { source: 'Source', reaction: 'Reaction', extra: 'Extra' };
 
+export function layerLabel(video: SessionVideo, videos: SessionVideo[]): string {
+  if (video.role !== 'extra') return ROLE_LABEL[video.role];
+  return `Extra ${videos.filter((v) => v.role === 'extra').findIndex((v) => v.id === video.id) + 1}`;
+}
+
 export function defaultSessionName(videos: { title: string }[]): string {
   const names = videos.slice(0, 2).map((v) => v.title.trim()).filter(Boolean);
   const joined = names.join(' × ') || 'Untitled session';
@@ -56,7 +61,7 @@ export function defaultSessionName(videos: { title: string }[]): string {
 }
 
 export function buildSession(input: NewSessionInput, now = Date.now()): BuiltSession {
-  const count = Math.min(4, Math.max(2, input.videos.length));
+  const count = Math.min(4, Math.max(1, input.videos.length));
   const inputs = input.videos.slice(0, count);
 
   const raw: SessionVideo[] = inputs.map((v, i) => ({
@@ -77,8 +82,8 @@ export function buildSession(input: NewSessionInput, now = Date.now()): BuiltSes
   }));
 
   // With several sources the clock cannot be the source (it would restart with every episode): the reaction keeps it.
-  const more = inputs[0].moreSources ?? [];
-  const masterId = (input.masterPolicy === 'reaction' || more.length ? raw[1] : raw[0]).id;
+  const more = count > 1 ? (inputs[0].moreSources ?? []) : [];
+  const masterId = ((input.masterPolicy === 'reaction' || more.length ? raw[1] : raw[0]) ?? raw[0]).id;
   const offsets = rebaseOffsets(raw, masterId);
   const videos = raw.map((v) => ({ ...v, offsetMs: offsets[v.id], muted: !!input.muteOthers && v.id !== masterId }));
 

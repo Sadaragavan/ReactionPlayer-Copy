@@ -8,6 +8,10 @@ Will ship as 0.2.0.
 
 ### Added
 
+- Independent volume and mute for each linked layer, plus a visible sync offset with `J`/`K` nudges.
+- VLC-style `G`/`H` subtitle delay, `B`/`V` track cycling, `Ctrl+T` go-to-time, double-click fullscreen, and scroll-wheel volume.
+- Choose or drop several source episodes at once. The next episode's selected or default audio is converted before switching when possible.
+- Desktop video file opening from the file manager, and a remembered normal window size.
 - **Desktop app** (Electron) for Arch Linux and Wayland first, then Windows and macOS. Packages: `.pacman`,
   `.AppImage`, `.tar.gz`, NSIS and portable `.exe`, `.dmg`, `.zip`. GitHub Actions builds them and attaches `v*` tags
   to releases.
@@ -41,6 +45,8 @@ Will ship as 0.2.0.
 
 ### Changed
 
+- Unlinked lanes show their names, and the group playback button reads **Play all** or **Pause all**.
+- The desktop delete dialog refers to this device. Distribution scripts use the installed build tools directly.
 - **Keys follow VLC.** Previous source is `P`, speed is `[` `]` `=`, and Shift, Alt and Ctrl with arrows jump
   further. Arrows no longer step frames when paused (use `E` and `,`). The panel moved to `Ctrl+L` and layer order to
   `PgUp` and `PgDn`.
@@ -55,7 +61,8 @@ Will ship as 0.2.0.
   relative to their resting positions. A left lead-in zone activates the first button smoothly as the cursor approaches
   it. Hovering those controls replaces per-button background highlights with a soft radial glow that follows the pointer
   and spreads across neighboring buttons. Entering, leaving, or
-  focusing by keyboard eases smoothly (snapping under reduced motion). Icon tooltips wait longer on hover before
+   focusing by keyboard eases smoothly (snapping under reduced motion). When the pointer rests, the nearest label
+   finishes revealing. Icon tooltips wait longer on hover before
   appearing; keyboard focus still shows them at once. The top bar and transport appear and hide together, and the
   transport's lane fades finish with its layout change.
 - Nothing pops up over the video. Status shows in the control it belongs to.
@@ -72,6 +79,9 @@ Will ship as 0.2.0.
 
 ### Fixed
 
+- System media Pause now stops the linked clock and both videos instead of being undone by sync.
+- Background HEVC conversion includes queued episodes and local files added during playback.
+- Identical overlapping ASS cues no longer blank the subtitle overlay.
 - A video Chromium cannot decode (HEVC, say) showed black with its sound playing and no message. The layer now says
   why and offers to convert it.
 - **Try again** rebuilds an unplayable H.264 copy, and startup removes unfinished conversion files. Preferences checks

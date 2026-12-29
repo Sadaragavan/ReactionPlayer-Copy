@@ -127,6 +127,23 @@ export class Storage {
 
   /* ── settings ── */
 
+  async readWindowSize(): Promise<{ width: number; height: number } | null> {
+    const value = await this.#readJson(this.#p('window.json'));
+    if (!isObj(value)) return null;
+    const { width, height } = value;
+    return typeof width === 'number' && Number.isFinite(width) && width > 0 &&
+      typeof height === 'number' && Number.isFinite(height) && height > 0
+      ? { width: Math.round(width), height: Math.round(height) }
+      : null;
+  }
+
+  writeWindowSize(size: { width: number; height: number }): Promise<void> {
+    return this.#queue('window.json', async () => {
+      await this.#ensure();
+      await writeFileAtomic(this.#p('window.json'), JSON.stringify(size));
+    });
+  }
+
   async readSettings(): Promise<Json | null> {
     const v = await this.#readJson(this.#p('settings.json'));
     return isObj(v) ? v : null;

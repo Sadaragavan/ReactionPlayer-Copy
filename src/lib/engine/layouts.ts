@@ -57,6 +57,7 @@ function pip(n: number, corner: 'br' | 'bl' = 'br'): Rect[] {
 }
 
 export function buildLayout(type: LayoutType, count: number, corner: 'br' | 'bl' = 'br'): LayerTransform[] {
+  if (count === 1) return [makeTransform({ x: 0, y: 0, w: 1, h: 1 }, { zIndex: defaultZ(0, 1) })];
   const n = Math.min(4, Math.max(2, count));
   const rects = type === 'grid' ? grid(n) : type === 'pip' ? pip(n, corner) : split(n);
   return rects.map((r, i) => makeTransform(r, { zIndex: defaultZ(i, rects.length) }));

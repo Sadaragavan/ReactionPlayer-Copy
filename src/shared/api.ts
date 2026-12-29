@@ -50,6 +50,8 @@ export interface MediaTrackInfo {
   subtitles: SubtitleTrackInfo[];
   /** The first video track's codec name (`V_MPEGH/ISO/HEVC`, `avc1`…), when it could be read. */
   videoCodec?: string;
+  /** Container duration in seconds, when its header declares one. */
+  duration?: number;
 }
 
 export interface StoredWallpaper {
@@ -106,6 +108,8 @@ export interface ElectronAPI {
   /* ── files and dialogs ── */
   /** Native “open video” dialog. Empty when dismissed. */
   pickVideos(multiple: boolean, defaultPath?: string): Promise<PickedPath[]>;
+  takeOpenedVideos(): Promise<PickedPath[]>;
+  onOpenVideos(listener: () => void): () => void;
   /** Native “choose folder” dialog. Null when dismissed. */
   pickFolder(defaultPath?: string): Promise<string | null>;
   /** Absolute path of a dropped `File` (`webUtils.getPathForFile`), or '' when it is not on disk. */

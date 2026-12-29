@@ -31,7 +31,7 @@ import { canvasRatio, captureFrame, composeStage, type StageLayer } from './capt
 import { tick } from 'svelte';
 import { audioProxy } from './audioProxy.svelte';
 import { type DriftReading, nextDrift } from './drift';
-import { mediaTracks } from './mediaTracks.svelte';
+import { mediaTracks, preferredAudioTrack } from './mediaTracks.svelte';
 import { sourceIndexAt, sourceRange } from './playlist';
 import { SidecarAudio } from './sidecar';
 import { clampLocal, frameCentre, frameIndexAt, isActive, planCorrection, timelineRange, type TimelineVideo } from './timeline';
@@ -366,12 +366,12 @@ class PlaybackEngine {
    * Makes `id` the clock and the only audible video. The shared clock is
    * re-expressed in the new master's own time, so nothing jumps on screen.
    */
-  setMaster(id: ID): void {
+  setMaster(id: ID, solo = true): void {
     const s = session.current;
     const v = session.video(id);
     if (!s || !v || s.masterId === id) return;
     const shift = v.offsetMs / 1000;
-    session.setMaster(id);
+    session.setMaster(id, solo);
     if (s.isLinked) this.clock += shift;
     this.refresh();
   }
@@ -481,8 +481,8 @@ class PlaybackEngine {
       if (native && v.audioTrack !== undefined && v.audioTrack < native.length) setNative(v.audioTrack);
       return;
     }
-    const want = v.audioTrack !== undefined && tracks[v.audioTrack] ? v.audioTrack : (tracks.find((t) => t.isDefault)?.index ?? 0);
-    const track = tracks[want];
+    const track = preferredAudioTrack(tracks, v.audioTrack)!;
+    const want = track.index;
     if (track.playable) {
       stop();
       // Chromium lists only the tracks it can decode, in order.

@@ -94,6 +94,7 @@
   let morphDir = $state<MorphDirection>(1);
   let lastPointerX: number | null = null;
   let rafId = 0;
+  let settleTimer: ReturnType<typeof setTimeout> | undefined;
   let lastFrame = 0;
   const GLOW_SIZE = 180;
 
@@ -106,7 +107,7 @@
   }
 
   function targetFor(key: RevealKey, idx: number): number {
-    if (focusedReveal === key) return 1;
+    if (focusedReveal) return Number(focusedReveal === key);
     return pointerInside ? (pointerTargets[idx] ?? 0) : 0;
   }
 
@@ -186,6 +187,17 @@
     }
   }
 
+  function settleAt(x: number) {
+    clearTimeout(settleTimer);
+    const nearest = Math.min(revealKeys.length - 1, Math.max(0, Math.floor(x / REST_SLOT)));
+    const settle = () => {
+      pointerTargets = revealKeys.map((_, i) => Number(i === nearest));
+      scheduleMorph();
+    };
+    if (prefersReducedMotion()) settle();
+    else settleTimer = setTimeout(settle, 110);
+  }
+
   function onRevealPointerEnter(e: PointerEvent) {
     if (e.pointerType === 'touch') return;
     rowRect = rowEl?.getBoundingClientRect() ?? null;
@@ -197,6 +209,7 @@
     trackDirection(e.clientX, e.movementX);
     updateGlow(e);
     pointerTargets = computeRevealProgress(e.clientX - rowRect.left, revealKeys.length, REST_SLOT);
+    settleAt(e.clientX - rowRect.left);
     scheduleMorph();
   }
 
@@ -211,13 +224,15 @@
     glowActive = true;
     updateGlow(e);
     pointerTargets = next;
+    settleAt(e.clientX - rowRect.left);
+    if (prefersReducedMotion()) return;
     // While actively scrubbing across the resting row, track the cursor directly so partial
     // morphs lock 1:1 to pointer position (no lag or overshoot).
     if (wasInside && !rafId) {
       const keys = revealKeys;
       for (let i = 0; i < keys.length; i++) {
         const k = keys[i];
-        morphValues[k] = focusedReveal === k ? 1 : next[i];
+        morphValues[k] = targetFor(k, i);
       }
     } else {
       scheduleMorph();
@@ -225,6 +240,7 @@
   }
 
   function onRevealPointerLeave() {
+    clearTimeout(settleTimer);
     rowRect = null;
     barRect = null;
     lastPointerX = null;
@@ -249,6 +265,7 @@
     fullscreen = isFullscreen();
     const offFullscreen = onFullscreenChange((on) => (fullscreen = on));
     return () => {
+      clearTimeout(settleTimer);
       stopRaf();
       offFullscreen();
     };

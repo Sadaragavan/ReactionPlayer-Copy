@@ -27,6 +27,12 @@ const api: ElectronAPI = {
   isAlwaysOnTop: () => invoke('rp:ontop:get'),
 
   pickVideos: (multiple, defaultPath) => invoke('rp:pick-videos', multiple, defaultPath),
+  takeOpenedVideos: () => invoke('rp:open-videos:take'),
+  onOpenVideos(listener) {
+    const handler = () => listener();
+    ipcRenderer.on('rp:open-videos', handler);
+    return () => ipcRenderer.removeListener('rp:open-videos', handler);
+  },
   pickFolder: (defaultPath) => invoke('rp:pick-folder', defaultPath),
   pathForFile(file) {
     try {

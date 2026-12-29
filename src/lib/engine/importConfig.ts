@@ -106,7 +106,7 @@ export function parseConfig(raw: unknown, now = Date.now()): Session | null {
   if (!isObj(raw) || raw.app !== 'reaction-player' || !isObj(raw.session)) return null;
   const src = raw.session;
   const list = Array.isArray(src.videos) ? src.videos.filter(isObj) : [];
-  if (list.length < 2 || list.length > 4) return null;
+  if (list.length < 1 || list.length > 4) return null;
 
   const idMap = new Map<string, ID>();
   const videos: SessionVideo[] = list.map((v, i) => {
@@ -131,7 +131,7 @@ export function parseConfig(raw: unknown, now = Date.now()): Session | null {
       offsetMs: Math.round(num(v.offsetMs, 0, -3_600_000, 3_600_000)),
       audioTrack: typeof v.audioTrack === 'number' && v.audioTrack >= 0 ? Math.floor(v.audioTrack) : undefined,
       subtitle: cleanSubtitle(v.subtitle),
-      ...(i === 0 ? cleanPlaylist(v, id) : {})
+      ...(i === 0 && list.length > 1 ? cleanPlaylist(v, id) : {})
     };
   });
 

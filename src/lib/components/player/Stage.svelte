@@ -13,6 +13,8 @@
    * right-clicked. The layers themselves ignore the pointer.
    */
   import { beginGesture, type LayerGestureOptions } from '$lib/actions/layerGesture';
+  import { onDestroy } from 'svelte';
+  import { VOLUME_STEP } from '$lib/constants';
   import { normAspectOf } from '$lib/engine/aspect';
   import { canvasRatio } from '$lib/engine/capture';
   import { playback } from '$lib/engine/playback.svelte';
@@ -21,6 +23,7 @@
   import { ui } from '$lib/stores/ui.svelte';
   import type { ID, Rect } from '$lib/types';
   import type { SnapGuide } from '$lib/utils/geometry';
+  import { toggleFullscreen } from '$lib/utils/fullscreen';
   import { MORPH } from '../session/metrics';
   import Layer from './Layer.svelte';
   import { stageMenu, videoMenu } from './menus';
@@ -71,6 +74,10 @@
   /** Where a press began: on a locked canvas no drag runs, but a press that travelled is still not a click. */
   let pressed: { x: number; y: number } | null = null;
   const CLICK_TRAVEL_PX = 5;
+  const DOUBLE_CLICK_MS = 500;
+  let playClick: ReturnType<typeof setTimeout> | undefined;
+  let wasCanvasClick = false;
+  onDestroy(() => clearTimeout(playClick));
 
   function gestureFor(id: ID): LayerGestureOptions {
     return {
@@ -92,6 +99,7 @@
   }
 
   function onpointerdown(e: PointerEvent) {
+    if (e.button === 0 && e.detail > 1) clearTimeout(playClick);
     pressed = { x: e.clientX, y: e.clientY };
     moved = false;
     const grip = (e.target as HTMLElement).closest<HTMLElement>('[data-handle]');
@@ -110,7 +118,8 @@
   function onclick(e: MouseEvent) {
     const travelled = session.isLocked && pressed !== null && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > CLICK_TRAVEL_PX;
     pressed = null;
-    if (moved || travelled || onGrip) {
+    wasCanvasClick = !moved && !travelled && !onGrip && !(e.target as Element).closest('button, input');
+    if (!wasCanvasClick) {
       moved = false;
       onGrip = false;
       return;
@@ -118,20 +127,49 @@
     const id = pick(e);
     if (id) session.activate(id);
     if (!id) session.select(null);
-    else if (session.isLocked) togglePlay(id);
+    else if (session.isLocked) {
+      clearTimeout(playClick);
+      if (e.detail < 2) playClick = setTimeout(() => togglePlay(id), DOUBLE_CLICK_MS);
+    }
     else session.select(id);
   }
 
   function ondblclick(e: MouseEvent) {
-    const id = pick(e);
-    if (id && !session.isLocked) togglePlay(id);
+    if (!wasCanvasClick || (e.target as Element).closest('button, input')) return;
+    clearTimeout(playClick);
+    void toggleFullscreen();
   }
+
+  let wheelDelta = 0;
+  let wheelAt = 0;
+  let wheelLayer: ID | undefined;
+  function onwheel(e: WheelEvent) {
+    if (!s || e.ctrlKey || e.metaKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || (e.target as Element).closest('button, input')) return;
+    const video = session.video(pick(e) ?? '') ?? (s.isLinked ? session.master : session.activeVideo);
+    if (!video) return;
+    e.preventDefault();
+    if (wheelLayer !== video.id || e.timeStamp - wheelAt > 180 || Math.sign(wheelDelta) !== Math.sign(e.deltaY)) wheelDelta = 0;
+    wheelLayer = video.id;
+    wheelAt = e.timeStamp;
+    wheelDelta += e.deltaY * (e.deltaMode === 0 ? 1 : e.deltaMode === 1 ? 16 : 48);
+    if (Math.abs(wheelDelta) < 32) return;
+    session.setVolume(video.id, (video.muted ? 0 : video.volume) - Math.sign(wheelDelta) * VOLUME_STEP);
+    wheelDelta = 0;
+  }
+
+  $effect(() => {
+    const el = canvas;
+    if (!el) return;
+    el.addEventListener('wheel', onwheel, { passive: false });
+    return () => el.removeEventListener('wheel', onwheel);
+  });
 
   function oncontextmenu(e: MouseEvent) {
     e.preventDefault();
     const id = pick(e);
     if (!id) return ui.openMenu(e.clientX, e.clientY, stageMenu());
     if (!session.isLocked) session.select(id);
+    else session.activate(id);
     ui.openMenu(e.clientX, e.clientY, videoMenu(id));
   }
 

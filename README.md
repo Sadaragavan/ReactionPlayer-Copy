@@ -47,23 +47,24 @@ right-click → **Open** the first time on macOS.
 
 ## Features
 
-- **Sessions.** Drop videos on Home, or add files or links. Sessions can be saved, renamed, duplicated, exported
-  and imported.
+- **Sessions.** Drop videos on Home, or add files or links. On the desktop, opening a video from the file manager
+  starts a playable session. Sessions can be saved, renamed, duplicated, exported and imported.
 - **Layers.** Up to four videos. Move, resize, crop, set opacity and fit, hide or lock each one, and stack them in
   any order. The canvas is 16:9, 9:16, 4:3, 1:1, 21:9 or fills the window.
-- **Sync.** Linked, every video follows one master clock with its own offset (steps of 1, 10 or 100 ms). Unlinked,
-  each plays on its own so you can find the offset by eye. Videos of different lengths are fine.
-- **Several sources.** Queue more episodes for one reaction (**Add another source**, or the Layers panel).
+- **Sync.** Linked, every video follows one master clock. The transport shows the active follower's sync offset and
+  gives each layer its own volume and mute. System media controls pause and resume the shared clock. Unlinked, each
+  video plays on its own so you can find the offset by eye. Videos of different lengths are fine.
+- **Several sources.** Select or drop multiple episode files on a source slot in New session or in **Add sources**.
 - **Audio and subtitles.** Right-click a layer to pick an audio track or subtitles: embedded (MKV, WebM, MP4), a
   file beside the video, or any `.srt`, `.vtt`, `.ass` or `.ssa`. PGS subtitles work; VobSub and DVB do not.
 - **AC-3, E-AC-3, DTS and TrueHD audio.** Chromium cannot decode these, so the bundled ffmpeg converts that track to
-  AAC the first time, which can take up to a minute. The copy is cached.
+  AAC and caches the copy. The next queued episode's selected or default audio is prepared in the background.
 - **HEVC (H.265) video.** Electron cannot decode it on Linux, so the layer offers **Convert to H.264**. System ffmpeg
   tries VA-API on Linux, with bundled CPU conversion as the fallback. You can cancel while it runs. A completed copy
   goes in the cache folder (your file is not changed), and every layer playing that file uses it from then on.
-  Copies unused for a month are deleted.
+  Copies unused for a month are deleted. **Convert HEVC in the background** also queues the episodes in a playlist.
 - **Presets.** Save layouts, and line videos up frame by frame in the alignment studio (onion skin or wipe).
-- **Window.** Theater mode, fullscreen and keep on top.
+- **Window.** Theater mode, fullscreen, keep on top, and a remembered desktop window size.
 - **Copy frame.** Right-click a layer to copy its current picture.
 - **Colors.** Black and yellow, colors taken from your wallpaper, or your own (Settings → Appearance).
 
@@ -85,8 +86,12 @@ The keys follow VLC where the player has the same action.
 | `N` / `P` | Next (or start the waiting) source / previous source |
 | `←` `→` | Jump 5 s (change it in Preferences) |
 | `Shift`, `Alt` or `Ctrl` with `←` `→` | Jump 3 s, 10 s or 1 min |
+| `Ctrl` `T` | Go to a time (seconds, `m:ss`, or `h:mm:ss`) |
 | `E` or `.` / `,` | Next / previous frame |
 | `↑` `↓` / `M` | Volume / mute |
+| `J` / `K` | Decrease / increase the sync offset by 50 ms |
+| `G` / `H` | Decrease / increase subtitle delay by 50 ms |
+| `B` / `V` | Cycle audio / subtitle tracks |
 | `[` `]` `=` | Slower, faster, normal speed (`-` and `+` also work) |
 | `F` / `T` | Fullscreen / theater mode |
 | `L` / `A` | Link or unlink / keep on top |
@@ -95,8 +100,10 @@ The keys follow VLC where the player has the same action.
 | `Esc` | Leave fullscreen or theater mode, deselect, or close the panel |
 | `?` | Show the shortcuts |
 
-Linked, volume and mute change the master video. Unlinked, `Space`, `S`, jumps, frame steps, volume, mute and speed
-act on the active clip: the layer you last clicked or selected, outlined with dots.
+Linked, the volume and mute keys change the master video. The transport sliders and the scroll wheel adjust individual
+layers; the wheel acts on the layer under the pointer. `J`/`K` target the active non-master layer, falling back to the
+source or first follower. `G`/`H` and `B`/`V` use the last layer you clicked or selected, falling back to the master.
+Unlinked, playback and seek keys also act on the active clip. Double-click the canvas to toggle fullscreen.
 
 In the alignment studio, `,` `.` step a video, `C` captures the frame, and the arrow keys move the wipe line (`Shift`
 for bigger steps).

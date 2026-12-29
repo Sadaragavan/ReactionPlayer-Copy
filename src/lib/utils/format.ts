@@ -21,6 +21,17 @@ export function formatTime(seconds: number, ms = false): string {
   return ms ? `${base}.${pad((s % 1) * 1000, 3)}` : base;
 }
 
+/** A position written as seconds, m:ss, or h:mm:ss, with optional fractional seconds. */
+export function parseTime(value: string): number | null {
+  const parts = value.trim().split(':');
+  const tail = parts.pop()!;
+  if (parts.length > 2 || !/^\d+(?:\.\d+)?$/.test(tail) || parts.some((part) => !/^\d+$/.test(part))) return null;
+  const seconds = Number(tail);
+  if (parts.length && (seconds >= 60 || (parts.length === 2 && Number(parts[1]) >= 60))) return null;
+  const result = parts.reduce((sum, part) => sum * 60 + Number(part), 0) * 60 + seconds;
+  return Number.isFinite(result) ? result : null;
+}
+
 /** Signed offset for the sync stepper: `+120 ms`, `−1.250 s`, `0 ms`. */
 export function formatOffset(ms: number): string {
   const rounded = Math.round(ms);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { desktop } from '$lib/platform';
   /**
    * Session browser (“Load session”). Every session the app has saved, as a grid
    * of cards you can search and sort. Resuming opens the session with its
@@ -166,7 +167,7 @@
 
 <Modal open={!!pendingDelete} onclose={() => (pendingDelete = null)} title="Delete session" width="max-w-md">
   <p class="p-5 text-fg-2">
-    “{pendingDelete?.name}” will be removed from this browser, along with where you stopped. Your video files are not touched.
+    “{pendingDelete?.name}” will be removed from {desktop ? 'this device' : 'this browser'}, along with where you stopped. Your video files are not touched.
   </p>
   {#snippet footer()}
     <Button variant="ghost" data-autofocus onclick={() => (pendingDelete = null)}>Cancel</Button>

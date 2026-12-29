@@ -21,7 +21,12 @@
   import TopBar from '$lib/components/session/TopBar.svelte';
   import Transport from '$lib/components/session/Transport.svelte';
   import { playback } from '$lib/engine/playback.svelte';
-  import { PLAYBACK_RATES } from '$lib/constants';
+  import { audioProxy } from '$lib/engine/audioProxy.svelte';
+  import { mediaTracks, preferredAudioTrack } from '$lib/engine/mediaTracks.svelte';
+  import { PLAYBACK_RATES, SUBTITLE_NUDGE_MS, SYNC_NUDGE_MS, VOLUME_STEP } from '$lib/constants';
+  import { cycleTrack } from '$lib/components/player/menus';
+  import { subtitles } from '$lib/engine/subtitles.svelte';
+  import type { ID } from '$lib/types';
   import { commandFor } from '$lib/engine/keymap';
   import type { ZOp } from '$lib/engine/zorder';
   import { router } from '$lib/stores/router.svelte';
@@ -33,17 +38,39 @@
   import { isFullscreen, onFullscreenChange, toggleFullscreen } from '$lib/utils/fullscreen';
 
   // Must run before the <video> elements mount: resets the engine to this session's saved place.
+  const sessionId = session.current?.id;
   playback.bind();
 
   const hud = new Hud();
-  hud.keepWhile = () => settings.playback.keepHudWhilePaused && !playback.anyRunning;
+  hud.keepWhile = () => !!timeTarget || (settings.playback.keepHudWhilePaused && !playback.anyRunning);
 
   let panelOpen = $state(false);
+  let timeTarget = $state<{ id: ID | null } | null>(null);
 
   const s = $derived(session.current);
   const theater = $derived(!!s?.isTheaterMode);
   const linked = $derived(!!s?.isLinked);
   const dockH = $derived(dockHeight(laneCount(s?.videos.length ?? 2, linked)));
+  const nextEpisode = $derived.by(() => {
+    const source = session.sourceVideo;
+    return source?.sources?.slice((source.sourceIndex ?? 0) + 1).find((item) => !item.skipped);
+  });
+
+  $effect(() => {
+    const path = nextEpisode?.filePath;
+    if (!desktop || !nextEpisode || !path) return;
+    const { id, audioTrack } = nextEpisode;
+    let current = true;
+    void mediaTracks.prefetch(id, path).then((probe) => {
+      const track = preferredAudioTrack(probe?.audio ?? [], audioTrack);
+      if (current && track && !track.playable) void audioProxy.prefetch(path, track.index);
+    });
+    return () => { current = false; };
+  });
+
+  $effect(() => {
+    if (navigator.mediaSession) navigator.mediaSession.playbackState = playback.anyRunning ? 'playing' : 'paused';
+  });
 
   // Space the HUD occupies. The stage is inset by exactly this, so alignments stay pixel-true at any window size.
   const inset = $derived({
@@ -72,6 +99,26 @@
     // Nothing pops up over the video while the player is open.
     ui.quiet = true;
     ui.toasts = [];
+    const media = navigator.mediaSession;
+    const actions: Partial<Record<MediaSessionAction, () => void>> = {
+      play: () => { if (!linked || !playback.playing) void playback.play(); },
+      pause: () => playback.pause(),
+      stop: () => playback.stop(),
+      nexttrack: () => playback.nextSource(),
+      previoustrack: () => playback.previousSource()
+    };
+    const registered: MediaSessionAction[] = [];
+    for (const [name, handler] of Object.entries(actions)) {
+      const action = name as MediaSessionAction;
+      try {
+        if (media) {
+          media.setActionHandler(action, handler);
+          registered.push(action);
+        }
+      } catch {
+        /* Some browsers expose only a subset of Media Session actions. */
+      }
+    }
     const stopFullscreen = onFullscreenChange((on) => {
       const cur = session.current;
       if (!cur) return;
@@ -84,6 +131,8 @@
       }
     });
     return () => {
+      for (const action of registered) media.setActionHandler(action, null);
+      if (media) media.playbackState = 'none';
       ui.quiet = false;
       stopFullscreen();
       hud.destroy();
@@ -91,7 +140,7 @@
   });
 
   onDestroy(() => {
-    playback.release();
+    if (session.current?.id === sessionId) playback.release();
   });
 
   /* ── HUD visibility ── */
@@ -125,9 +174,21 @@
     return !!el && (el.isContentEditable || /^(input|textarea|select)$/i.test(el.tagName));
   }
 
+  function goToTime(id?: ID) {
+    const target = linked ? null : (id ?? session.activeVideo?.id ?? null);
+    if (!linked && !target) return;
+    timeTarget = { id: target };
+    hud.poke();
+  }
+
   function onkeydown(e: KeyboardEvent) {
     hud.poke();
     if (!s || e.defaultPrevented) return;
+    if (timeTarget && e.key === 'Escape') {
+      e.preventDefault();
+      timeTarget = null;
+      return;
+    }
     if (typing(e.target) || ui.menu || ui.shortcutsOpen || ui.newSessionOpen || ui.addSourceOpen) return;
     const cmd = commandFor(e, settings.playback.seekStepSec);
     if (!cmd) return;
@@ -152,11 +213,31 @@
       case 'jump':
         playback.skip(cmd.seconds, clip ?? undefined);
         break;
+      case 'goToTime':
+        goToTime();
+        break;
+      case 'syncOffset': {
+        const layer = session.syncTarget;
+        if (layer && linked) playback.nudgeOffset(layer.id, cmd.dir * SYNC_NUDGE_MS);
+        else if (layer) playback.skip(cmd.dir * SYNC_NUDGE_MS / 1000, layer.id);
+        break;
+      }
+      case 'subtitleDelay': {
+        const layer = session.activeVideo;
+        if (layer) subtitles.nudge(layer.id, cmd.dir * SUBTITLE_NUDGE_MS);
+        break;
+      }
+      case 'audioTrack':
+      case 'subtitleTrack': {
+        const layer = session.activeVideo;
+        if (layer) cycleTrack(layer.id, cmd.do === 'audioTrack' ? 'audio' : 'subtitle');
+        break;
+      }
       case 'frame':
         void playback.step(cmd.dir, clip ?? undefined);
         break;
       case 'volume':
-        if (target) session.setVolume(target.id, (target.muted ? 0 : target.volume) + cmd.dir * 0.05);
+        if (target) session.setVolume(target.id, (target.muted ? 0 : target.volume) + cmd.dir * VOLUME_STEP);
         break;
       case 'mute':
         if (target) session.toggleMute(target.id);
@@ -174,6 +255,7 @@
         break;
       }
       case 'link':
+        timeTarget = null;
         playback.setLinked(!s.isLinked);
         break;
       case 'theater':
@@ -232,7 +314,7 @@
       onclose={() => (panelOpen = false)}
     />
 
-    <Transport visible={hud.visible} overlay={theater} onhover={(on) => hud.hover(on)} />
+    <Transport visible={hud.visible} overlay={theater} onhover={(on) => hud.hover(on)} {timeTarget} ongototime={goToTime} onclosetime={() => (timeTarget = null)} />
   </div>
 {/if}
 

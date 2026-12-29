@@ -38,13 +38,14 @@
     label: string;
     hint: string;
     slot: SlotData | null;
+    multiple?: boolean;
     onchoose: () => void;
     onfiles: (files: PickedFile[]) => void;
     onurl: (url: string) => void;
     onclear: () => void;
   }
 
-  let { role, label, hint, slot, onchoose, onfiles, onurl, onclear }: Props = $props();
+  let { role, label, hint, slot, multiple = false, onchoose, onfiles, onurl, onclear }: Props = $props();
 
   let link = $state('');
   let editingLink = $state(false);
@@ -61,7 +62,7 @@
 </script>
 
   <div
-    use:dropzone={{ accept: 'video', onfiles }}
+    use:dropzone={{ accept: 'video', multiple, onfiles }}
     class="flex items-stretch gap-4 border border-line p-3 transition-colors data-[dragging=true]:bg-accent-soft"
   >
     <div class="relative grid h-[81px] w-36 shrink-0 place-items-center overflow-hidden border border-line bg-black">
@@ -105,7 +106,7 @@
       {:else}
         <div class="mt-2 flex gap-1.5">
           <button class="inline-flex h-8 items-center gap-1.5 border border-line-strong px-3 text-[13px] text-fg-2 transition-colors hover:border-fg-3 hover:text-fg" onclick={onchoose}>
-            <FolderOpen size={14} />{slot ? 'Replace' : 'Choose file'}
+            <FolderOpen size={14} />{slot ? 'Replace' : multiple ? 'Choose files' : 'Choose file'}
           </button>
           <button class="inline-flex h-8 items-center gap-1.5 px-3 text-[13px] text-fg-3 transition-colors hover:text-fg" onclick={() => (editingLink = true)}>
             <Link2 size={14} />Link

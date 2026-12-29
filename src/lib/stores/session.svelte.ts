@@ -18,7 +18,7 @@ import { migrateSession } from '../engine/migrate';
 import { type NewSessionInput, buildSession, cloneSession, exportConfig } from '../engine/sessionFactory';
 import { offsetsFromLocals, rebaseOffsets } from '../engine/timeline';
 import { type ZOp, reorder, canReorder, zFromTopFirst } from '../engine/zorder';
-import { mediaTracks } from '../engine/mediaTracks.svelte';
+import { isHevcCodec, mediaTracks } from '../engine/mediaTracks.svelte';
 import { videoProxy } from '../engine/videoProxy.svelte';
 import { desktop } from '../platform';
 import type { ID, LayerTransform, LayoutType, Preset, Session, SessionVideo, SourceItem, SubtitleSetting } from '../types';
@@ -87,22 +87,17 @@ class SessionStore {
     this.missing = [];
     this.#remember(session.id);
     void this.save();
-    void this.#preConvert(session.videos);
+    void this.#preConvert(mediaItems(session));
     return session;
   }
 
   /** If background HEVC pre-conversion is on, start converting HEVC files as they join the session. Skips files that already have a copy or a conversion in progress. */
-  async #preConvert(videos: SessionVideo[]): Promise<void> {
+  async #preConvert(items: Pick<SessionVideo, 'id' | 'filePath'>[]): Promise<void> {
     if (!settings.playback.preConvertHevc || !desktop) return;
-    for (const v of videos) {
-      if (!v.filePath) continue;
-      // Skip if a copy already exists or a conversion is running/failed for this path.
-      if (videoProxy.urls[v.filePath] || videoProxy.status[v.filePath]) continue;
-      const mediaId = this.mediaIdOf(v);
-      const probe = await mediaTracks.prefetch(mediaId, v.filePath);
-      if (probe?.videoCodec && /HEVC|hvc1|hev1/i.test(probe.videoCodec)) {
-        void videoProxy.convert(v.filePath);
-      }
+    for (const { id, filePath } of items) {
+      if (!filePath || videoProxy.urls[filePath] || videoProxy.status[filePath]) continue;
+      const probe = await mediaTracks.prefetch(id, filePath);
+      if (isHevcCodec(probe?.videoCodec)) videoProxy.enqueue(filePath);
     }
   }
 
@@ -119,7 +114,7 @@ class SessionStore {
     this.activeId = null;
     this.#remember(id);
     this.missing = await restoreSessionMedia(s);
-    void this.#preConvert(s.videos);
+    void this.#preConvert(mediaItems(s));
     return true;
   }
 
@@ -299,21 +294,22 @@ class SessionStore {
     const s = this.current;
     if (!s || s.masterId !== source.id) return;
     const other = s.videos.find((v) => v.role === 'reaction') ?? s.videos.find((v) => v.id !== source.id);
-    if (other) this.setMaster(other.id);
+    if (other) this.setMaster(other.id, false);
   }
 
   /** Adds an episode to the end of the source playlist (making one if the source was alone). Returns its id. */
   addSource(input: { title: string; kind: SourceItem['kind']; url: string; duration?: number; picked?: PickedFile; fileName?: string; fileSize?: number; filePath?: string }): ID | null {
     const v = this.sourceVideo;
-    if (!v) return null;
+    if (!v || this.current?.videos.length === 1) return null;
     if (!v.sources) {
-      v.sources = [{ id: v.id, title: v.title, kind: v.kind, url: v.url, filePath: v.filePath, fileName: v.fileName, fileSize: v.fileSize, duration: v.duration, gapMs: null }];
+      this.#ensureSteadyMaster(v);
+      v.sources = [{ id: v.id, title: v.title, kind: v.kind, url: v.url, filePath: v.filePath, fileName: v.fileName, fileSize: v.fileSize, duration: v.duration, audioTrack: v.audioTrack, subtitle: v.subtitle, gapMs: null }];
       v.sourceIndex = 0;
       v.firstOffsetMs = v.offsetMs;
     }
     const id = uid('vid');
     if (input.picked) registerFile(id, input.picked);
-    v.sources.push({
+    const item: SourceItem = {
       id,
       title: input.title,
       kind: input.kind,
@@ -323,22 +319,11 @@ class SessionStore {
       fileSize: input.picked?.size ?? input.fileSize,
       duration: input.duration ?? 0,
       gapMs: null
-    });
-    this.#ensureSteadyMaster(v);
+    };
+    v.sources.push(item);
     this.#mirror(v);
     this.schedule();
-    // Fire-and-forget background pre-conversion for the new source.
-    const path = input.filePath;
-    if (settings.playback.preConvertHevc && desktop && path) {
-      void (async () => {
-        const probe = await mediaTracks.prefetch(id, path);
-        if (probe?.videoCodec && /HEVC|hvc1|hev1/i.test(probe.videoCodec)) {
-          if (!videoProxy.urls[path] && !videoProxy.status[path]) {
-            void videoProxy.convert(path);
-          }
-        }
-      })();
-    }
+    void this.#preConvert([item]);
     return id;
   }
 
@@ -524,14 +509,14 @@ class SessionStore {
   }
 
   /** Makes `id` the clock and the only audible video; offsets are re-based so nothing shifts on screen. */
-  setMaster(id: ID): void {
+  setMaster(id: ID, solo = true): void {
     const s = this.current;
     if (!s || s.masterId === id) return;
     const offsets = rebaseOffsets(s.videos, id);
     for (const v of s.videos) {
       const shift = offsets[v.id] - v.offsetMs;
       v.offsetMs = offsets[v.id];
-      v.muted = v.id !== id;
+      if (solo) v.muted = v.id !== id;
       // A playlist moves as one: its first episode takes the same shift.
       if (v.sources) {
         v.firstOffsetMs = (v.firstOffsetMs ?? 0) + shift;
@@ -570,6 +555,7 @@ class SessionStore {
       this.schedule();
     } else this.updateVideo(id, patch);
     this.missing = this.missing.filter((m) => m !== id);
+    void this.#preConvert([{ id, filePath: picked.path }]);
     if (differs) ui.toast(`“${picked.name}” isn’t the file saved with this layer (“${saved?.fileName}”). Check that it lines up.`, 'info');
   }
 
@@ -588,6 +574,15 @@ class SessionStore {
   /** The clip the unlinked shortcuts act on: the active layer, else the master. */
   get activeVideo(): SessionVideo | null {
     return (this.activeId ? this.video(this.activeId) : undefined) ?? this.master;
+  }
+
+  /** The layer to nudge: the active non-master, otherwise the source or first follower. */
+  get syncTarget(): SessionVideo | undefined {
+    const master = this.current?.masterId;
+    const active = this.activeVideo;
+    if (active && active.id !== master) return active;
+    const source = this.sourceVideo;
+    return source && source.id !== master ? source : this.current?.videos.find((v) => v.id !== master);
   }
 
   setLayer(id: ID, patch: Partial<LayerTransform>): void {

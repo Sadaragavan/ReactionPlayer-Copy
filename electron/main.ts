@@ -8,11 +8,11 @@
  *   4. IPC for files, dialogs, clipboard, fullscreen and the data folder.
  *   5. CORS-free remote video, so frames can be copied without tainting the canvas.
  */
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, nativeTheme, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, nativeTheme, protocol, screen, session, shell } from 'electron';
 import type { IpcMainInvokeEvent } from 'electron';
 import { readFile, readdir, stat } from 'node:fs/promises';
-import { basename, dirname, extname, isAbsolute, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { PickedPath, SaveOutcome, StoredWallpaper } from '../src/shared/api';
 import { MEDIA_SCHEME, VIDEO_EXTENSIONS, isVideoPath, toMediaUrl } from '../src/shared/mediaUrl';
 import { SUBTITLE_EXTENSIONS, isSubtitlePath } from '../src/shared/subtitles';
@@ -51,15 +51,53 @@ const isAppUrl = (url: string) => APP_URL_PREFIXES.some((p) => url.startsWith(p)
 let win: BrowserWindow | null = null;
 let storage!: Storage;
 let proxies!: Proxies;
+let windowSize: { width: number; height: number } | null = null;
+let openFiles = Promise.resolve<PickedPath[]>([]);
+
+function queueOpenFiles(args: string[], cwd: string): void {
+  const paths = args.flatMap((arg) => {
+    if (!arg || arg.startsWith('-') || arg.includes('\0')) return [];
+    try {
+      const path = /^file:/i.test(arg) ? fileURLToPath(arg) : resolve(cwd, arg);
+      return isVideoPath(path) ? [path] : [];
+    } catch {
+      return [];
+    }
+  });
+  if (!paths.length) return;
+  openFiles = openFiles.then(async (pending) => {
+    const files = await Promise.all([...new Set(paths)].map(async (path): Promise<PickedPath | null> => {
+      try {
+        const info = await stat(path);
+        return info.isFile() ? { path, name: basename(path), size: info.size } : null;
+      } catch {
+        return null;
+      }
+    }));
+    return [...pending, ...files.filter((file) => file !== null)];
+  });
+  win?.webContents.send('rp:open-videos');
+}
+
+/** Electron may put Chromium switches before the app path in development. */
+function videoArguments(args: string[]): string[] {
+  const first = args.slice(1);
+  if (app.isPackaged) return first;
+  const appArg = first.findIndex((arg) => !arg.startsWith('-'));
+  return appArg < 0 ? [] : first.slice(appArg + 1);
+}
 
 /* ── 3. window ────────────────────────────────────────────────────────────── */
 
 function createWindow(): void {
+  const minWidth = 960;
+  const minHeight = 600;
+  const { workAreaSize } = screen.getPrimaryDisplay();
   win = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 960,
-    minHeight: 600,
+    width: Math.max(minWidth, Math.min(windowSize?.width ?? 1440, workAreaSize.width)),
+    height: Math.max(minHeight, Math.min(windowSize?.height ?? 900, workAreaSize.height)),
+    minWidth,
+    minHeight,
     title: 'Reaction Player',
     backgroundColor: '#000000',
     autoHideMenuBar: true,
@@ -82,6 +120,11 @@ function createWindow(): void {
 
   const w = win;
   w.once('ready-to-show', () => w.show());
+  w.on('close', () => {
+    const { width, height } = w.getNormalBounds();
+    windowSize = { width, height };
+    void storage.writeWindowSize(windowSize).catch((error) => console.error('Could not save window size:', error));
+  });
   w.on('closed', () => {
     win = null;
   });
@@ -166,6 +209,12 @@ async function findSidecars(videoPath: string): Promise<{ path: string; name: st
 }
 
 function registerIpc(): void {
+  handle('rp:open-videos:take', () => {
+    const pending = openFiles;
+    openFiles = Promise.resolve([]);
+    return pending;
+  });
+
   handle('rp:quit', () => {
     app.quit();
   });
@@ -374,8 +423,14 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('will-quit', () => proxies?.dispose());
+  queueOpenFiles(videoArguments(process.argv), process.cwd());
+  app.on('open-file', (event, path) => {
+    event.preventDefault();
+    queueOpenFiles([path], process.cwd());
+  });
 
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, args, cwd) => {
+    queueOpenFiles(videoArguments(args), cwd);
     if (!win) return;
     if (win.isMinimized()) win.restore();
     win.focus();
@@ -383,6 +438,7 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(async () => {
     storage = new Storage(app.getPath('userData'));
+    windowSize = await storage.readWindowSize();
     const cache = join(app.getPath('userData'), 'cache');
     proxies = new Proxies(join(cache, 'audio'), join(cache, 'video'));
     await proxies.prune();
@@ -412,6 +468,7 @@ if (!app.requestSingleInstanceLock()) {
     if (flushed || !storage) return;
     e.preventDefault();
     flushed = true;
+    win?.close();
     void storage.idle().finally(() => app.quit());
   });
 }

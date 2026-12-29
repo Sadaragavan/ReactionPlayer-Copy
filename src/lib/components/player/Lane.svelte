@@ -5,12 +5,11 @@
    * is how far this playhead sits from the master's — exactly the number that
    * becomes `offsetMs` the moment the transport is linked.
    */
-  import { ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, Pause, Play } from '@lucide/svelte';
   import SourceSwitch from '$lib/components/session/SourceSwitch.svelte';
   import IconButton from '$lib/components/ui/IconButton.svelte';
-  import Slider from '$lib/components/ui/Slider.svelte';
   import { playback } from '$lib/engine/playback.svelte';
-  import { ROLE_LABEL } from '$lib/engine/sessionFactory';
+  import { layerLabel } from '$lib/engine/sessionFactory';
   import { session } from '$lib/stores/session.svelte';
   import { settings } from '$lib/stores/settings.svelte';
   import { ui } from '$lib/stores/ui.svelte';
@@ -20,10 +19,12 @@
   import { formatSignedSeconds, formatTime } from '$lib/utils/format';
   import Scrubber from './Scrubber.svelte';
   import { videoMenu } from './menus';
+  import LayerVolume from './LayerVolume.svelte';
 
-  let { video }: { video: SessionVideo } = $props();
+  let { video, ongototime }: { video: SessionVideo; ongototime: () => void } = $props();
 
-  const role = $derived(ROLE_LABEL[video.role].toLowerCase());
+  const label = $derived(layerLabel(video, session.current?.videos ?? []));
+  const role = $derived(label.toLowerCase());
   const time = $derived(playback.times[video.id] ?? video.currentTime);
   const running = $derived(!!playback.running[video.id]);
   const isMaster = $derived(session.current?.masterId === video.id);
@@ -58,8 +59,9 @@
     icon={running ? Pause : Play}
     label="{running ? 'Pause' : 'Play'} {role}"
     class={video.role === 'source' ? 'text-accent' : ''}
-    onclick={() => playback.toggleVideo(video.id)}
+    onclick={() => { session.activate(video.id); playback.toggleVideo(video.id); }}
   />
+  <span class="w-14 shrink-0 truncate text-[11px] text-fg-2" title={video.title}>{label}</span>
 
   <Scrubber
     class="mx-1 min-w-0 flex-1"
@@ -68,12 +70,12 @@
     fill={video.role === 'source' ? 'accent' : 'white'}
     disabled={video.duration <= 0}
     format={(p) => formatTime(p * video.duration, true)}
-    onseek={(p) => playback.seekVideo(video.id, p * video.duration)}
+    onseek={(p) => { session.activate(video.id); playback.seekVideo(video.id, p * video.duration); }}
     {onscrub}
     onstep={(dir, fine) => (fine ? void playback.step(dir, video.id) : playback.seekVideo(video.id, time + dir * settings.playback.seekStepSec))}
   />
 
-  <span class="num w-[92px] shrink-0 text-right text-[12.5px] text-fg-2 max-md:w-[72px]">{formatTime(time, true)}</span>
+  <button type="button" class="num h-8 w-[92px] shrink-0 text-right text-[12.5px] text-fg-2 hover:text-accent max-md:w-[64px]" title="Go to a time (Ctrl+T)" aria-label="Go to a time in {role} (Ctrl+T)" onclick={ongototime}>{formatTime(time, true)}</button>
 
   <span
     class="num flex w-[150px] shrink-0 items-baseline justify-end text-[12px] max-md:hidden"
@@ -98,14 +100,7 @@
 
   </div>
 
-  <div class="flex w-[132px] shrink-0 items-center max-md:hidden">
-    <IconButton size="sm" icon={video.muted || video.volume === 0 ? VolumeX : Volume2} label={video.muted ? `Unmute ${role}` : `Mute ${role}`} onclick={() => session.toggleMute(video.id)} />
-    <Slider
-      tone="plain"
-      thumb="hover"
-      label="{role} volume"
-      value={video.muted ? 0 : video.volume}
-      oninput={(v) => session.setVolume(video.id, v)}
-    />
+  <div class="w-[132px] shrink-0 max-md:hidden">
+    <LayerVolume {video} {label} />
   </div>
 </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   /**
    * The bottom dock, glued to the window edge with no gap.
    *
@@ -14,12 +15,17 @@
    * Link stays put in the top row of the rail so it can be toggled back and
    * forth without moving the pointer.
    */
-  import { Link, Pause, Play, Unlink } from '@lucide/svelte';
+  import { Link, Unlink } from '@lucide/svelte';
   import IconButton from '$lib/components/ui/IconButton.svelte';
   import { playback } from '$lib/engine/playback.svelte';
   import { session } from '$lib/stores/session.svelte';
+  import { layerLabel } from '$lib/engine/sessionFactory';
+  import { formatTime, parseTime } from '$lib/utils/format';
+  import LayerVolume from '../player/LayerVolume.svelte';
+  import type { ID } from '$lib/types';
   import Lane from '../player/Lane.svelte';
   import MasterLane from './MasterLane.svelte';
+  import SyncOffset from './SyncOffset.svelte';
   import { LANE_H, dockHeight, laneCount } from './metrics';
 
   interface Props {
@@ -27,13 +33,38 @@
     /** Over the video (theater mode): translucent instead of solid. */
     overlay?: boolean;
     onhover: (on: boolean) => void;
+    timeTarget: { id: ID | null } | null;
+    ongototime: (id?: ID) => void;
+    onclosetime: () => void;
   }
-  let { visible, overlay = false, onhover }: Props = $props();
+  let { visible, overlay = false, onhover, timeTarget, ongototime, onclosetime }: Props = $props();
 
   const s = $derived(session.current);
   const linked = $derived(!!s?.isLinked);
   const videos = $derived(s?.videos ?? []);
   const height = $derived(dockHeight(laneCount(videos.length, linked)));
+
+  let timeText = $state('');
+  let timeInput: HTMLInputElement | undefined = $state();
+  const seekTime = $derived(parseTime(timeText));
+
+  $effect(() => {
+    if (!timeTarget || !timeInput) return;
+    const input = timeInput;
+    const id = timeTarget.id;
+    const position = untrack(() => id ? playback.element(id)?.currentTime ?? 0 : playback.clock - playback.range.start);
+    timeText = formatTime(position, true);
+    input.focus();
+    input.select();
+  });
+
+  function submitTime(event: SubmitEvent) {
+    event.preventDefault();
+    if (!timeTarget || seekTime === null) return;
+    if (timeTarget.id) playback.seekVideo(timeTarget.id, seekTime);
+    else playback.seek(playback.range.start + seekTime);
+    onclosetime();
+  }
 </script>
 
 <div
@@ -49,7 +80,7 @@
   onpointerleave={() => onhover(false)}
 >
   <div class="flex h-full">
-    <div class="w-11 shrink-0 border-r border-line lg:w-28">
+    {#if videos.length > 1}<div class="w-[4.5rem] shrink-0 border-r border-line lg:w-28">
       <div class="grid h-[var(--lane)] place-items-center">
         <IconButton
           size="sm"
@@ -59,26 +90,43 @@
           text={linked ? 'Linked' : 'Unlinked'}
           side="right"
           active={linked}
-          onclick={() => playback.setLinked(!linked)}
+          onclick={() => { onclosetime(); playback.setLinked(!linked); }}
         />
       </div>
       <div class="rail-play grid h-[var(--lane)] place-items-center" inert={linked}>
-        <IconButton
-          size="sm"
-          icon={playback.anyRunning ? Pause : Play}
-          label={playback.anyRunning ? 'Pause all' : 'Play all'}
-          kbd="Space"
-          side="right"
-          onclick={() => playback.toggle()}
-        />
+        <button type="button" class="h-7 border border-line px-1.5 text-[11px] text-fg-2 hover:bg-hover hover:text-fg" onclick={() => playback.toggle()}>
+          {playback.anyRunning ? 'Pause all' : 'Play all'}
+        </button>
       </div>
-    </div>
+    </div>{/if}
 
     <div class="relative min-w-0 flex-1 overflow-hidden">
       {#each videos as v, i (v.id)}
-        <div class="lane" style="--i:{i}" inert={linked}><Lane video={v} /></div>
+        <div class="lane" style="--i:{i}" inert={linked || !!timeTarget}><Lane video={v} ongototime={() => ongototime(v.id)} /></div>
       {/each}
-      <div class="master" inert={!linked}><MasterLane /></div>
+      <div class="master" inert={!linked || !!timeTarget}>
+        <MasterLane {ongototime} />
+        {#if videos.length > 1}
+          <div class="flex h-[var(--lane)] items-center border-t border-line" aria-label="Linked audio and sync" role="group">
+            <div class="flex h-full min-w-0 flex-1 items-center overflow-x-auto px-2">
+            {#each videos as video (video.id)}
+              <div class="min-w-[6.75rem] flex-1 pr-2 lg:max-w-56">
+                <LayerVolume {video} label={layerLabel(video, videos)} showLabel kbd={video.id === s?.masterId ? 'M' : undefined} />
+              </div>
+            {/each}
+            </div>
+            <SyncOffset />
+          </div>
+        {/if}
+      </div>
+      {#if timeTarget}
+        <form class="absolute inset-0 z-10 flex items-center gap-2 bg-black px-3 text-[12px]" onsubmit={submitTime}>
+          <label class="shrink-0" for="go-to-time">Go to a time</label>
+          <input id="go-to-time" class="input num h-7 w-32 min-w-0" bind:this={timeInput} bind:value={timeText} placeholder="h:mm:ss" aria-invalid={seekTime === null} />
+          <button type="submit" class="h-7 border border-line px-2 text-accent disabled:opacity-40" disabled={seekTime === null}>Go</button>
+          <button type="button" class="h-7 px-2 text-fg-2 hover:text-fg" onclick={onclosetime}>Cancel</button>
+        </form>
+      {/if}
     </div>
   </div>
 </div>

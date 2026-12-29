@@ -46,6 +46,7 @@ const ID = {
   Segment: 0x18538067,
   Info: 0x1549a966,
   TimecodeScale: 0x2ad7b1,
+  Duration: 0x4489,
   Tracks: 0x1654ae6b,
   TrackEntry: 0xae,
   TrackNumber: 0xd7,
@@ -120,13 +121,14 @@ const isAss = (codec: string) => /ASS|SSA/.test(codec);
  * first cluster). Elements are walked flat: the ones in DESCEND are entered, the rest skipped, which also copes with
  * clusters of unknown size.
  */
-async function walkMatroska(path: string, want?: number): Promise<{ tracks: MkvTrack[]; cues: Cue[] }> {
+async function walkMatroska(path: string, want?: number): Promise<{ tracks: MkvTrack[]; cues: Cue[]; duration?: number }> {
   const fh = await open(path, 'r');
   try {
     const r = new Reader(fh, (await fh.stat()).size);
     const tracks: MkvTrack[] = [];
     const cues: Cue[] = [];
     let scale = 1_000_000;
+    let durationUnits = 0;
     let current: MkvTrack | null = null;
     let entryEnd = -1;
     let clusterTime = 0;
@@ -163,6 +165,10 @@ async function walkMatroska(path: string, want?: number): Promise<{ tracks: MkvT
         switch (h.id) {
           case ID.TimecodeScale:
             scale = uint(b) || scale;
+            break;
+          case ID.Duration:
+            if (b.length === 4) durationUnits = b.readFloatBE();
+            if (b.length === 8) durationUnits = b.readDoubleBE();
             break;
           case ID.Timecode:
             clusterTime = uint(b);
@@ -239,7 +245,8 @@ async function walkMatroska(path: string, want?: number): Promise<{ tracks: MkvT
     }
     if (current) tracks.push(current);
     if (pgs) cues.push(...(pgs as PgsDecoder).finish());
-    return { tracks, cues: cues.sort((a, b) => a.start - b.start) };
+    const duration = durationUnits * (scale / 1e9);
+    return { tracks, cues: cues.sort((a, b) => a.start - b.start), duration: Number.isFinite(duration) && duration > 0 ? duration : undefined };
   } finally {
     await fh.close();
   }
@@ -422,12 +429,24 @@ async function describeMp4(r: Reader): Promise<MediaTrackInfo> {
   const moov = await readMoov(r);
   const subs = moov ? parseMp4Subtitles(moov) : [];
   const streams = moov ? mp4Streams(moov) : [];
+  const header = moov && boxes(moov).find((box) => box.type === 'mvhd');
+  let duration: number | undefined;
+  if (moov && header) {
+    const v1 = moov[header.data] === 1;
+    const timescaleAt = header.data + (v1 ? 20 : 12);
+    if (timescaleAt + (v1 ? 12 : 8) <= header.end) {
+      const units = v1 ? Number(moov.readBigUInt64BE(timescaleAt + 4)) : moov.readUInt32BE(timescaleAt + 4);
+      const seconds = units / moov.readUInt32BE(timescaleAt);
+      if (Number.isFinite(seconds) && seconds > 0 && units !== 0xffffffff && units !== Number(0xffffffffffffffffn)) duration = seconds;
+    }
+  }
   const audio: AudioTrackInfo[] = streams
     .filter((t) => t.handler === 'soun')
     .map((t, i) => ({ index: i, label: mp4Label(t, i + 1), language: t.language, isDefault: i === 0, codec: t.format, playable: !UNPLAYABLE_AUDIO.test(t.format) }));
   return {
     audio,
     videoCodec: streams.find((t) => t.handler === 'vide')?.format,
+    duration,
     subtitles: subs.map((t, i) => ({ track: t.id, label: mp4Label(t, i + 1), language: t.language, codec: t.format, isDefault: i === 0, supported: t.format === 'tx3g' }))
   };
 }
@@ -458,7 +477,10 @@ const MP4 = ['mp4', 'm4v', 'mov'];
 export async function probeTracks(path: string): Promise<MediaTrackInfo> {
   const ext = extensionOf(path);
   try {
-    if (MKV.includes(ext)) return describeMkv((await walkMatroska(path)).tracks);
+    if (MKV.includes(ext)) {
+      const { tracks, duration } = await walkMatroska(path);
+      return { ...describeMkv(tracks), duration };
+    }
     if (MP4.includes(ext)) {
       const fh = await open(path, 'r');
       try {

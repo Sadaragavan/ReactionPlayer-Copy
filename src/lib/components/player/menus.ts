@@ -22,12 +22,12 @@ import {
   Volume2,
   VolumeX
 } from '@lucide/svelte';
-import { CANVAS_ASPECTS, OFFSET_STEPS, PLAYBACK_RATES } from '$lib/constants';
+import { CANVAS_ASPECTS, OFFSET_STEPS, PLAYBACK_RATES, SUBTITLE_NUDGE_MS } from '$lib/constants';
 import { captureErrorMessage } from '$lib/engine/capture';
 import { playback } from '$lib/engine/playback.svelte';
 import { session } from '$lib/stores/session.svelte';
 import { ui } from '$lib/stores/ui.svelte';
-import { mediaTracks } from '$lib/engine/mediaTracks.svelte';
+import { mediaTracks, preferredAudioTrack } from '$lib/engine/mediaTracks.svelte';
 import { subtitles } from '$lib/engine/subtitles.svelte';
 import { type ZOp, Z_LABEL } from '$lib/engine/zorder';
 import { trackLabel } from '$lib/utils/format';
@@ -136,7 +136,7 @@ export function videoMenu(id: ID): MenuEntry[] {
     },
     ...(audio ? [audio] : []),
     subtitleMenu(id),
-    ...(v.role === 'source'
+    ...(v.role === 'source' && s.videos.length > 1
       ? ([
           { type: 'separator', id: 'sep-b' },
           ...(session.hasNextSource ? [{ id: 'next-source', label: v.waiting ? 'Start the next source' : 'Play the next source now', icon: SkipForward, hint: 'N', onSelect: () => playback.nextSource() }] : []),
@@ -153,12 +153,14 @@ export function videoMenu(id: ID): MenuEntry[] {
 function audioMenu(id: ID): MenuEntry | null {
   const v = session.video(id);
   const found = mediaTracks.probes[session.mediaIdOf(v ?? { id })]?.audio ?? [];
-  if (found.length > 1) {
-    const current = v?.audioTrack !== undefined && found[v.audioTrack] ? v.audioTrack : (found.find((t) => t.isDefault)?.index ?? 0);
+  if (found.length) {
+    if (found.length === 1) return null;
+    const current = preferredAudioTrack(found, v?.audioTrack)?.index;
     return {
       id: 'track',
       label: 'Audio track',
       icon: AudioLines,
+      hint: 'B',
       children: found.map((t) => ({
         id: `track-${t.index}`,
         label: trackLabel(t.label, t.language, t.index),
@@ -177,10 +179,11 @@ function audioMenu(id: ID): MenuEntry | null {
     id: 'track',
     label: 'Audio track',
     icon: AudioLines,
+    hint: 'B',
     children: Array.from(tracks, (tr, i) => ({
       id: `track-${i}`,
       label: trackLabel(tr.label, tr.language, i),
-      checked: (v?.audioTrack ?? Array.from(tracks).findIndex((x) => x.enabled)) === i,
+        checked: (v?.audioTrack !== undefined && v.audioTrack < tracks.length ? v.audioTrack : Array.from(tracks).findIndex((x) => x.enabled)) === i,
       onSelect: () => {
         Array.from(tracks).forEach((x, k) => (x.enabled = k === i));
         session.setTrackChoice(id, { audioTrack: i });
@@ -219,12 +222,22 @@ function subtitleMenu(id: ID): MenuEntry {
       id: 'sub-delay',
       label: 'Subtitle delay',
       value: () => formatOffset(session.video(id)?.subtitle?.delayMs ?? 0),
-      steps: [-500, -100, 100, 500],
+      steps: [-500, -100, -SUBTITLE_NUDGE_MS, SUBTITLE_NUDGE_MS, 100, 500],
       onStep: (ms: number) => subtitles.nudge(id, ms),
       onReset: () => session.video(id)?.subtitle && session.setTrackChoice(id, { subtitle: { ...session.video(id)!.subtitle!, delayMs: 0 } })
     });
   }
-  return { id: 'subtitles', label: 'Subtitles', icon: Captions, hint: current ? current.label : undefined, children: entries };
+  return { id: 'subtitles', label: 'Subtitles', icon: Captions, hint: current?.label ?? 'V', children: entries };
+}
+
+/** The keyboard cycles the exact choices offered by the layer menus. */
+export function cycleTrack(id: ID, kind: 'audio' | 'subtitle'): void {
+  const menu = kind === 'audio' ? audioMenu(id) : subtitleMenu(id);
+  if (!menu || menu.type === 'separator' || menu.type === 'stepper') return;
+  const choices = (menu.children ?? []).flatMap((entry) =>
+    entry.type !== 'separator' && entry.type !== 'stepper' && !entry.disabled && entry.checked !== undefined ? [entry] : []
+  );
+  if (choices.length > 1) choices[(choices.findIndex((entry) => entry.checked) + 1) % choices.length]?.onSelect?.();
 }
 
 const LAYOUT_LABEL = { split: 'Side by side', grid: 'Stacked grid', pip: 'Picture in picture' } as const;

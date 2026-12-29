@@ -42,6 +42,7 @@
   }
 </script>
 
+{#if (session.current?.videos.length ?? 0) > 1}
 <section class="border-b border-line px-4 py-3" aria-label="Sources">
   <div class="flex items-center justify-between gap-2">
     <h3 class="text-[12.5px] font-medium text-fg-2">Sources{items.length > 1 ? ` · ${items.length}` : ''}</h3>
@@ -124,3 +125,4 @@
     {/if}
   {/if}
 </section>
+{/if}

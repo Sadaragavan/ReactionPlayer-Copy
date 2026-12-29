@@ -73,12 +73,16 @@
   async function load(i: number, base: SlotData, src: string, list: 'main' | 'more' = 'main') {
     const arr = () => (list === 'main' ? slots : more);
     arr()[i] = { ...base, busy: true };
-    const same = () => arr()[i]?.file === base.file && arr()[i]?.url === base.url;
+    const entry = arr()[i];
+    const update = (data: SlotData) => {
+      const index = arr().indexOf(entry);
+      if (index >= 0) arr()[index] = data;
+    };
     try {
-      const r = await probeVideo(src);
-      if (same()) arr()[i] = { ...base, duration: r.duration, width: r.width, height: r.height, thumb: r.thumb };
+      const r = await probeVideo(src, { path: base.path });
+      update({ ...base, duration: r.duration, width: r.width, height: r.height, thumb: r.thumb });
     } catch (err) {
-      if (same()) arr()[i] = { ...base, error: err instanceof Error ? err.message : 'Couldn’t read this video.' };
+      update({ ...base, error: err instanceof Error ? err.message : 'Couldn’t read this video.' });
     }
   }
 
@@ -105,8 +109,20 @@
   }
 
   async function choose(i: number, list: 'main' | 'more' = 'main') {
-    const [picked] = await pickVideoFiles(false, settings.settings.defaultFolder ?? undefined);
-    if (picked) await setFile(i, picked, list);
+    const multiple = list === 'more' || i === 0;
+    const files = await pickVideoFiles(multiple, settings.settings.defaultFolder ?? undefined);
+    if (ui.newSessionOpen) setFiles(i, files, list);
+  }
+
+  function setFiles(i: number, files: PickedFile[], list: 'main' | 'more' = 'main') {
+    const [first, ...rest] = files;
+    if (!first) return;
+    void setFile(i, first, list);
+    if (list === 'main' && i !== 0) return;
+    const start = list === 'main' ? 0 : i + 1;
+    const added = rest.slice(0, MAX_SOURCES - 1 - more.length);
+    more.splice(start, 0, ...added.map(() => null));
+    added.forEach((file, index) => void setFile(start + index, file, 'more'));
   }
 
   function goToLayout() {
@@ -172,8 +188,9 @@
             label={i > 1 ? `${ROLE_LABEL.extra} ${i - 1}` : ROLE_LABEL[roleForIndex(i)]}
             hint={i === 0 && more.length ? 'The first episode. The sources below play after it.' : HINTS[i]}
             {slot}
+            multiple={i === 0}
             onchoose={() => choose(i)}
-            onfiles={(files) => files[0] && setFile(i, files[0])}
+            onfiles={(files) => setFiles(i, files)}
             onurl={(u) => setUrl(i, u)}
             onclear={() => (slots[i] = null)}
           />
@@ -185,8 +202,9 @@
                 label="Source {k + 2}"
                 hint="Plays after Source {k + 1}. It waits on its first frame until you start it."
                 slot={extra}
+                multiple
                 onchoose={() => choose(k, 'more')}
-                onfiles={(files) => files[0] && setFile(k, files[0], 'more')}
+                onfiles={(files) => setFiles(k, files, 'more')}
                 onurl={(u) => setUrl(k, u, 'more')}
                 onclear={() => more.splice(k, 1)}
               />

@@ -12,6 +12,7 @@ describe('Matroska', () => {
       { index: 1, label: 'Japanese', language: 'jpn', isDefault: expect.any(Boolean), codec: 'A_AAC', playable: true }
     ]);
     expect(info.videoCodec).toBe('V_MPEG4/ISO/AVC');
+    expect(info.duration).toBeGreaterThan(6.5);
   });
 
   it('lists the subtitle tracks and whether they can be shown', async () => {
@@ -59,6 +60,7 @@ describe('MP4', () => {
     const info = await probeTracks(fixture('subs.mp4'));
     expect(info.audio).toEqual([expect.objectContaining({ index: 0, codec: 'mp4a', playable: true, language: 'eng' })]);
     expect(info.videoCodec).toBe('avc1');
+    expect(info.duration).toBeGreaterThan(4);
   });
 
   it('lists and extracts a mov_text subtitle track', async () => {
